@@ -20,9 +20,10 @@ export function failure(code: Failure, sessionId: string | null, error?: unknown
 }
 
 function wait(ready: Promise<Readiness>, signal: AbortSignal): Promise<Readiness> {
-  if (signal.aborted) return Promise.reject(signal.reason)
+  const cancellation = () => new Error('Session readiness wait cancelled', { cause: signal.reason })
+  if (signal.aborted) return Promise.reject(cancellation())
   return new Promise((resolve, reject) => {
-    const abort = () => { reject(signal.reason) }
+    const abort = () => { reject(cancellation()) }
     signal.addEventListener('abort', abort, { once: true })
     void ready.then(resolve).finally(() => { signal.removeEventListener('abort', abort) })
   })
@@ -66,6 +67,7 @@ export class Connection {
     const owners = [this.lifetime.signal, deadline]
     if (input.signal !== undefined) owners.push(input.signal)
     const waiting = AbortSignal.any(owners)
+    const isAborted = () => waiting.aborted
     const cancelled = () => failure(waiting.reason === deadline.reason && deadline.aborted ? 'timeout' : 'cancelled', this.id)
     let ready: Readiness
     try {
@@ -73,7 +75,7 @@ export class Connection {
     } catch {
       return cancelled()
     }
-    if (waiting.aborted) return cancelled()
+    if (isAborted()) return cancelled()
     if ('error' in ready) return failure('not-ready', this.id, ready.error)
     const { binding } = ready
     const { session } = binding
@@ -93,8 +95,9 @@ export class Connection {
         attachments: [],
         onAccept: () => { observed.resolve(accepted) },
       })
-      abandon = submission.abandon
-      if (waiting.aborted) {
+      abandon = () => { submission.abandon() }
+      // Reserving the submission can notify subscribers before the prompt is dispatched.
+      if (isAborted()) {
         abandon()
         return cancelled()
       }

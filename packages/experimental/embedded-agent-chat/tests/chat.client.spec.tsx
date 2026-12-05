@@ -87,13 +87,12 @@ it('applies and installs one scope, destroys a replaced generation and isolates 
   expect(install(isolated)).not.toBe(runtime)
   expect(runtimeSource(install(isolated)).getSnapshot()).toBeNull()
 
-  const retire = first()
+  first()
   const second = ctx.provide('sessions', { ...sessions } as never)
-  await retire
   await vi.waitFor(() => { expect(source.getSnapshot()).not.toBeNull() })
   expect(source.getSnapshot()).not.toBe(a)
   expect(a?.signal.aborted).toBe(true)
-  await second()
+  second()
   await vi.waitFor(() => { expect(source.getSnapshot()).toBeNull() })
   await fiber.dispose()
   await ctx.fiber.dispose()
@@ -163,7 +162,7 @@ it('cancels an individual waiter and retires a generation without moving its oth
   await expect(first).resolves.toMatchObject({ code: 'cancelled', sessionId: 'a' })
   expect(previous.release).not.toHaveBeenCalled()
   await act(async () => {
-    await retire()
+    retire()
     await vi.waitFor(() => { expect(runtimeSource(runtime).getSnapshot()).toBeNull() })
   })
   await expect(second).resolves.toMatchObject({ code: 'cancelled', sessionId: 'a' })
