@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-05-embedded-conversation-scopes.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-05-embedded-conversation-scopes.md
+/agent-note-session-scope-for-embedded-conversation:
+  en: 5e1ba2c7ce98f6d5
+  zh: eb4a230c3c1594f1
+/agent-note-session-scope-for-embedded-conversation/problem:
+  en: b05dc4ee2fd45d7e
+  zh: 10218ac243d46b41
+/agent-note-session-scope-for-embedded-conversation/decision:
+  en: 2b07ad71de818b05
+  zh: c35d472a67afbd08
+/agent-note-session-scope-for-embedded-conversation/alternatives-considered:
+  en: 30e68f708115bd8c
+  zh: 88c98d32aa060437
+/agent-note-session-scope-for-embedded-conversation/consequences:
+  en: 4784ee8f4896556a
+  zh: 65d5b3313938579d
