@@ -7,10 +7,20 @@ kind: "package-bundle"
 
 [English](README.md) | 中文
 
-## 概要
+## 概述
 
 Embedded Agent Chat 为业务已选定的会话提供可移动的浮窗和底部停靠栏，两者均渲染 DSH 官方 Conversation 和 Composer。这个可选 Bundle 适用于 Web 客户端。
 
+## 目录
+
+- [使用本包](#use-this-package)
+- [了解实现](#understand-the-implementation)
+- [兼容性检查](#compatibility-check)
+- [模型体验](#model-experience)
+- [已知限制和延期工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+<a id="use-this-package"></a>
 ## 使用本包
 
 将 [Bundle](cordis.patch.yml) 安装到 Web profile，在消费方的 Client 插件中声明 Cordis 依赖 `embeddedAgentChatRuntime`，再将服务交给 `AgentChatProvider`。也可以在 Client 插件的 `apply(ctx)` 中调用 `install(ctx)`，然后把返回值交给 Provider。DSH Client 插件按浏览器构建工具的常规配置共享宿主提供的 React。
@@ -40,14 +50,24 @@ function TaskAssistant({ runtime, sessionId }: {
 
 调用 `send({ text, delivery?, signal? })` 会展开会话并提交纯文本，结果表示 Host 的接收状态。等待期间取消、换绑、卸载或 Runtime 失效会终止尚未提交的发送。已提交的调用返回实际接收结果。超时或传输失败时不会自动重发。
 
+<a id="understand-the-implementation"></a>
 ## 了解实现
+
+<details>
+<summary>实现细节</summary>
 
 Runtime 通过 Cordis 管理 `shell.overlay` 下的注册。注册入口从 renderer 取得 `SessionProvider`，并在同一棵 React 树中将 `conversation.content` 渲染到已提交的目标节点。同一会话只有一个可编辑实例。第二个浮窗或停靠栏显示状态提示，直到第一个交出编辑器。隐藏会卸载编辑器并保留会话引用和草稿。会话 ID 变化或组件卸载时释放引用。
 
+`client/runtime/` 负责安装、React Provider 和官方 renderer 接入。`client/chat/` 负责各个浮窗和停靠栏实例，包括实例的会话引用、待发送请求和布局。
+
+</details>
+
+<a id="compatibility-check"></a>
 ## 兼容性检查
 
 从仓库根目录运行 `node packages/experimental/embedded-agent-chat/tests/compat-smoke.mjs /absolute/path/to/dsh` 验证发布版。脚本检查 0.2.2-rc.5 版本，并使用隔离的 Web profile 和 Chromium。
 
+<a id="model-experience"></a>
 ## 模型体验
 
 ### 程序化用户消息
@@ -66,4 +86,16 @@ Runtime 通过 Cordis 管理 `shell.overlay` 下的注册。注册入口从 rend
 
 ## 已知限制和延期工作
 
+<a id="known-limitations-and-deferred-work"></a>
+
 - 当主会话界面或保留引用的侧栏对话占用同一会话时，嵌入组件在对方释放编辑器后提供 Composer。恢复的布局受所在工作区容器约束。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护工作记录</summary>
+
+无。
+
+</details>

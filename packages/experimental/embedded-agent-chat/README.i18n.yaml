@@ -10,16 +10,19 @@
   zh: b3da0be51b41254b
 /deepseek-ai-dsh-embedded-agent-chat/summary:
   en: 09b13c1674096337
-  zh: 20ac24469b202aed
+  zh: d4de3186d37c5cad
+/deepseek-ai-dsh-embedded-agent-chat/table-of-contents:
+  en: 63afbfc59c07deb2
+  zh: 64288b591e706653
 /deepseek-ai-dsh-embedded-agent-chat/use-this-package:
-  en: 9ef1f7d3ebf7cb05
-  zh: 92bda5f38077f040
+  en: 63c7f4b607e08297
+  zh: f3fbc591dd73d12a
 /deepseek-ai-dsh-embedded-agent-chat/understand-the-implementation:
-  en: 9569ffe9ad1df786
-  zh: 10758831c0f550fd
+  en: 6362a4befeebf1da
+  zh: 4771f49c792d587d
 /deepseek-ai-dsh-embedded-agent-chat/compatibility-check:
-  en: 783e197f91262350
-  zh: 61f65e50a852e41e
+  en: 25d2eeb42399f4f1
+  zh: 4bbe242aeffadfc9
 /deepseek-ai-dsh-embedded-agent-chat/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -36,5 +39,8 @@
   en: d642f831ffd4f8e3
   zh: 74ca39332bf00b7c
 /deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work:
-  en: dd845636eec52f1a
-  zh: bcf878064d8ce513
+  en: c812b473cea9bc83
+  zh: 52301f171eee9aaa
+/deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work/dev-note:
+  en: b836f01bd0bceb4a
+  zh: dc5e5e966807e7dd
