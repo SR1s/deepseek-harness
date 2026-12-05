@@ -7,7 +7,7 @@ import { createRef, StrictMode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AgentChatDock, AgentChatProvider, AgentChatWindow, install, type AgentChatController } from '../src/client/react.ts'
 import { apply } from '../src/client/index.ts'
-import { runtimeSource } from '../src/client/runtime.tsx'
+import { runtimeSource } from '../src/client/runtime/install.ts'
 
 afterEach(() => {
   cleanup()

@@ -3429,7 +3429,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'embeddedAgentChat.conversation\', () => ctx.slots.register(\n      { name: \'embeddedAgentChat.conversation\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/experimental/embedded-agent-chat/src/client/runtime.tsx:47',
+    source: 'packages/experimental/embedded-agent-chat/src/client/runtime/ConversationPortals.tsx:23',
   },
   {
     key: 'forge.change-request.card.actions',

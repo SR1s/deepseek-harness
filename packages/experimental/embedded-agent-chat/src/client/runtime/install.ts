@@ -1,13 +1,11 @@
 /** Cordis-owned renderer registration and Session service generations. */
 import { Context } from '@deepseek-ai/cordis'
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import type { InjectFace, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { createPortal } from 'react-dom'
+import { ConversationContent, EmbeddedConversationPortals, type PortalRequest } from './ConversationPortals.tsx'
 
 const service = 'embeddedAgentChatRuntime'
 const installation = Symbol('embeddedAgentChatInstallation')
@@ -25,26 +23,6 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Runtime installed by the Embedded Agent Chat client plugin. */
     embeddedAgentChatRuntime: AgentChatRuntime
-  }
-}
-
-declare module '@deepseek-ai/dsh-api-session-controller/client' {
-  interface SessionReferenceSourceMap {
-    embeddedAgentChat: unknown
-    sidebarChat: unknown
-    sidechat: unknown
-  }
-}
-
-type ConversationSlot = 'embeddedAgentChat.conversation'
-
-declare module '@deepseek-ai/dsh-client-ui-slots/client' {
-  interface SlotMap {
-    /**
-     * The Runtime's session-scoped body. The registered Conversation receives the bound Session and renderer factory seat.
-     * The slot is empty when the Runtime is unavailable.
-     */
-    'embeddedAgentChat.conversation': { kind: 'single'; scope: 'session' }
   }
 }
 
@@ -66,60 +44,12 @@ class Source<T> {
   }
 }
 
-interface PortalRequest {
-  readonly id: string
-  readonly reference: SessionReference
-  readonly target: HTMLElement
-  readonly busyLabel: string
-}
-
-type PortalProps = PropsRuntime<'shell.overlay'>
-  & PropsRenderSlots<ConversationSlot>
-  & InjectFace<{ hooks: { requests: Source<readonly PortalRequest[]> } }>
-
-function FixedChatView({ renderSlot }: ConversationViewsProps) {
-  return renderSlot('conversation.session', { view: 'chat' })
-}
-
-function ConversationContent({ renderFactorySlot }: PropsRuntime<ConversationSlot> & PropsRenderFactories) {
-  return renderFactorySlot('conversation.content', {
-    variant: 'embedded',
-    phase: 'active',
-    hero: false,
-    onWorkspaceSelected: () => Promise.resolve(),
-  }, { slots: { views: FixedChatView } })
-}
-
-function Occurrence({ request, owner, first }: {
-  request: PortalRequest
-  owner: PortalProps
-  first: boolean
-}) {
-  const { SessionProvider, renderSlot, usePanelInfo, useSessionRetainInfo } = owner
-  const retain = useSessionRetainInfo(request.reference.sessionId)?.retainedBy
-  const mainVisible = usePanelInfo(info => info.activePanelId === null)
-  const occupied = !first || (mainVisible && retain?.mainView !== undefined)
-    || retain?.sidebarChat !== undefined || retain?.sidechat !== undefined
-  return createPortal(occupied
-    ? <p role="status">{request.busyLabel}</p>
-    : <SessionProvider session={request.reference}>{renderSlot('embeddedAgentChat.conversation', {})}</SessionProvider>, request.target)
-}
-
-function EmbeddedConversationPortals(props: PortalProps) {
-  const requests = props.useRequests(value => value)
-  const editors = new Set<string>()
-  return <>{requests.map((request) => {
-    const id = request.reference.sessionId
-    const first = !editors.has(id)
-    editors.add(id)
-    return <Occurrence key={request.id} request={request} owner={props} first={first} />
-  })}</>
-}
-
 /** Services and render requests owned by one active Cordis dependency generation. */
 export class Generation {
   private readonly lifetime = new AbortController()
+  /** Aborts when the scoped renderer or one of its dependencies goes away. */
   readonly signal = this.lifetime.signal
+  /** Visible occurrences consumed by the registered overlay. */
   readonly requests = new Source(noRequests)
 
   constructor(readonly sessions: ISessions, readonly openSession: (id: SessionReference['sessionId']) => void) {}

@@ -1,7 +1,7 @@
 /** Client reference ownership and one-shot prompt submission. */
 import type { SessionBinding, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Generation } from './runtime.tsx'
+import type { Generation } from '../runtime/install.ts'
 import type { ChatSendInput, ChatSendResult } from './types.ts'
 
 type Failure = Extract<ChatSendResult, { ok: false }>['code']

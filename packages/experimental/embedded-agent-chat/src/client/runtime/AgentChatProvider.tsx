@@ -1,6 +1,6 @@
 /** React propagation of an existing Cordis Runtime. */
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
-import { runtimeSource, type AgentChatRuntime } from './runtime.tsx'
+import { runtimeSource, type AgentChatRuntime } from './install.ts'
 
 const RuntimeContext = createContext<AgentChatRuntime | undefined>(undefined)
 const absent = () => null

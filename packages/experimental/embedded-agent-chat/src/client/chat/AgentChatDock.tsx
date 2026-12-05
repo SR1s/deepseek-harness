@@ -1,7 +1,7 @@
 /** Bottom-anchored conversation Dock. */
 import { forwardRef, useId, useRef } from 'react'
-import { ConversationBody, useConversation } from './chat.tsx'
-import { useGeometry } from './geometry.ts'
+import { ConversationBody, useConversation } from './conversation.tsx'
+import { useGeometry } from './use-geometry.ts'
 import type { AgentChatController, AgentChatProps } from './types.ts'
 import css from './chat.module.css'
 

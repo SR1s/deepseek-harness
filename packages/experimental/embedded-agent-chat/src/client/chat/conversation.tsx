@@ -1,9 +1,9 @@
 /** Shared conversation ownership and official render target. */
 import { useCallback, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Connection, failure } from './session.ts'
-import { useRuntime } from './provider.tsx'
-import type { Generation } from './runtime.tsx'
+import { Connection, failure } from './session-connection.ts'
+import { useRuntime } from '../runtime/AgentChatProvider.tsx'
+import type { Generation } from '../runtime/install.ts'
 import { english } from './locales.ts'
 import type { AgentChatController, AgentChatLabels, AgentChatProps } from './types.ts'
 import css from './chat.module.css'
