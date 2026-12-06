@@ -173,10 +173,9 @@ try {
   const persisted = await readFile(recordingPath, 'utf8')
   assert.ok(persisted.startsWith(recording), 'Opening the view preserves all recorded events')
   const appended = persisted.slice(recording.length).trim()
-  if (appended !== '') {
-    // The released Host seals a Session when it opens an existing artifact.
-    assert.equal(JSON.parse(appended).type, 'session/end-seed')
-  }
+  const appendedTypes = appended === '' ? [] : appended.split('\n').map(line => JSON.parse(line).type)
+  // The Host may seal the recorded Session and initialize its permission preset.
+  assert.ok(appendedTypes.every(type => type === 'session/end-seed' || type === 'permission/preset'))
   await business.getByRole('button', { name: 'Choose test session' }).click()
   await replyLink.waitFor({ state: 'detached' })
   const editor = floating.locator(composer)

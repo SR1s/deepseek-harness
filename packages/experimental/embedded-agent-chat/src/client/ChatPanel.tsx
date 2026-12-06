@@ -71,7 +71,9 @@ export function ChatPanel({ view, labels, title, icon, style, className, moveHan
         {moveHandle}
         {icon}
         <span className={css.title}>{title}</span>
-        <button type="button" className={css.control} aria-label={labels.openFull} title={labels.openFull} onClick={openFull} disabled={view.view?.kind !== 'ready'}>↗</button>
+        <button type="button" className={css.control} aria-label={labels.openFull} title={labels.openFull} onClick={openFull} disabled={view.view?.kind !== 'ready'}>
+          <span className={css.openFullIcon} aria-hidden="true" />
+        </button>
         <button type="button" className={css.control} aria-label={labels.hide} title={labels.hide} onClick={view.hide}>—</button>
       </header>
       {navigationFailed && <p className={css.feedback} role="alert">{labels.openFullError}</p>}
