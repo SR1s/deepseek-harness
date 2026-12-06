@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/embedded-agent-chat/README.md
+/:
+  en: fa449511caac3e55
+  zh: 9515cc542c93ec7b
+/deepseek-ai-dsh-embedded-agent-chat:
+  en: d25d62485402f09a
+  zh: b3da0be51b41254b
+/deepseek-ai-dsh-embedded-agent-chat/summary:
+  en: 7442e04f0e8f34ac
+  zh: f702f3c832220f9c
+/deepseek-ai-dsh-embedded-agent-chat/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: ab1bcf0e7f919904
+/deepseek-ai-dsh-embedded-agent-chat/use-this-package:
+  en: 6f2913300e21cde4
+  zh: 96e55d91f0fa56c4
+/deepseek-ai-dsh-embedded-agent-chat/understand-the-implementation:
+  en: 45718f901c38036d
+  zh: e7262f9bf42fb455
+/deepseek-ai-dsh-embedded-agent-chat/further-exploration:
+  en: b57fd67930b9bdf3
+  zh: 22d636d73904675a
+/deepseek-ai-dsh-embedded-agent-chat/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-embedded-agent-chat/model-experience/controller-prompts:
+  en: e6b9cca99f5df6a2
+  zh: 269a5aa0470284fb
+/deepseek-ai-dsh-embedded-agent-chat/model-experience/controller-prompts/what-the-model-sees:
+  en: 6d16677917309614
+  zh: 9458fbd61a99dc2a
+/deepseek-ai-dsh-embedded-agent-chat/model-experience/controller-prompts/token-effect:
+  en: 119cb4897e46d872
+  zh: abb8f76dc6f765cd
+/deepseek-ai-dsh-embedded-agent-chat/model-experience/controller-prompts/kv-cache-effect:
+  en: ac0284f64798a5dc
+  zh: acd4f855822af89b
+/deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work:
+  en: d05130f9bcdc574b
+  zh: 4b8c8ca72774052b
+/deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work/dev-note:
+  en: f454ecce70d208ba
+  zh: 4d6f96f0b0b69111
