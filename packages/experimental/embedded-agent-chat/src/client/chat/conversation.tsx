@@ -29,20 +29,23 @@ export function useConversation(props: AgentChatProps, ref: React.ForwardedRef<A
     connection.current = null
   }, [])
 
-  const acquire = useCallback((target: SessionId, current: Generation): Connection => {
-    const existing = connection.current
-    if (existing?.id === target && existing.generation === current) return existing
-    release()
-    const owner = new Connection(current, target)
-    connection.current = owner
-    void owner.ready.then((result) => {
-      if (connection.current === owner && !current.signal.aborted) {
-        const snapshot = 'binding' in result ? result.binding.session.getSnapshot() : null
-        setReady({ owner, usable: snapshot?.openState === 'open' && !snapshot.removed })
-      }
-    })
-    return owner
-  }, [release])
+  const acquire = useCallback(
+    (target: SessionId, current: Generation): Connection => {
+      const existing = connection.current
+      if (existing?.id === target && existing.generation === current) return existing
+      release()
+      const owner = new Connection(current, target)
+      connection.current = owner
+      void owner.ready.then((result) => {
+        if (connection.current === owner && !current.signal.aborted) {
+          const snapshot = 'binding' in result ? result.binding.session.getSnapshot() : null
+          setReady({ owner, usable: snapshot?.openState === 'open' && !snapshot.removed })
+        }
+      })
+      return owner
+    },
+    [release],
+  )
 
   useLayoutEffect(() => {
     committed.current = { id, get }
@@ -66,21 +69,25 @@ export function useConversation(props: AgentChatProps, ref: React.ForwardedRef<A
     if (committed.current !== null) setOpen(false)
   }, [])
 
-  useImperativeHandle(ref, () => ({
-    open: reveal,
-    hide,
-    async send(input) {
-      const target = committed.current
-      if (target === null) return failure('cancelled', null)
-      reveal()
-      if (input.signal?.aborted === true) return failure('cancelled', target.id)
-      if (input.text.trim() === '') return failure('invalid-message', target.id)
-      const runtime = target.get()
-      if (runtime === null || runtime.signal.aborted) return failure('unavailable', target.id)
-      if (target.id === null) return failure('no-session', null)
-      return acquire(target.id, runtime).send(input)
-    },
-  }), [acquire, hide, reveal])
+  useImperativeHandle(
+    ref,
+    () => ({
+      open: reveal,
+      hide,
+      async send(input) {
+        const target = committed.current
+        if (target === null) return failure('cancelled', null)
+        reveal()
+        if (input.signal?.aborted === true) return failure('cancelled', target.id)
+        if (input.text.trim() === '') return failure('invalid-message', target.id)
+        const runtime = target.get()
+        if (runtime === null || runtime.signal.aborted) return failure('unavailable', target.id)
+        if (target.id === null) return failure('no-session', null)
+        return acquire(target.id, runtime).send(input)
+      },
+    }),
+    [acquire, hide, reveal],
+  )
 
   const owner = ready?.owner
   const current = owner?.id === id && owner.generation === generation ? ready : undefined
@@ -101,7 +108,13 @@ export function useConversation(props: AgentChatProps, ref: React.ForwardedRef<A
   else if (current === undefined) message = labels.connecting
   else if (!current.usable) message = labels.notReady
   return {
-    open, hide, reveal, navigationFailed, openFull, labels, message,
+    open,
+    hide,
+    reveal,
+    navigationFailed,
+    openFull,
+    labels,
+    message,
     owner: current?.usable ? current.owner : undefined,
     canNavigate: current?.usable === true,
     error: generation === null || current?.usable === false,
@@ -113,7 +126,12 @@ export function useConversation(props: AgentChatProps, ref: React.ForwardedRef<A
  * @param props - Active Session owner and localized composer-availability label.
  * @returns The view's conversation body.
  */
-export function ConversationBody({ owner, labels, message, error }: {
+export function ConversationBody({
+  owner,
+  labels,
+  message,
+  error,
+}: {
   owner: Connection | undefined
   labels: AgentChatLabels
   message: string | undefined
@@ -123,9 +141,20 @@ export function ConversationBody({ owner, labels, message, error }: {
   const target = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     if (owner?.reference === undefined || target.current === null) return
-    return owner.generation.show({ id, reference: owner.reference, target: target.current, busyLabel: labels.composerInUse })
+    return owner.generation.show({
+      id,
+      reference: owner.reference,
+      target: target.current,
+      busyLabel: labels.composerInUse,
+    })
   }, [id, labels.composerInUse, owner])
-  return <div ref={target} className={css.content}>
-    {message === undefined ? null : <p role={error ? 'alert' : 'status'} className={css.feedback}>{message}</p>}
-  </div>
+  return (
+    <div ref={target} className={css.content}>
+      {message === undefined ? null : (
+        <p role={error ? 'alert' : 'status'} className={css.feedback}>
+          {message}
+        </p>
+      )}
+    </div>
+  )
 }

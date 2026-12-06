@@ -23,26 +23,42 @@ function wait(ready: Promise<Readiness>, signal: AbortSignal): Promise<Readiness
   const cancellation = () => new Error('Session readiness wait cancelled', { cause: signal.reason })
   if (signal.aborted) return Promise.reject(cancellation())
   return new Promise((resolve, reject) => {
-    const abort = () => { reject(cancellation()) }
+    const abort = () => {
+      reject(cancellation())
+    }
     signal.addEventListener('abort', abort, { once: true })
-    void ready.then(resolve).finally(() => { signal.removeEventListener('abort', abort) })
+    void ready.then(resolve).finally(() => {
+      signal.removeEventListener('abort', abort)
+    })
   })
 }
 
 /** A single component's exact Session reference and pending dispatches. */
 export class Connection {
   private readonly lifetime = new AbortController()
-  private readonly ended = () => { this.dispose() }
+  private readonly ended = () => {
+    this.dispose()
+  }
   /** The reference this component owns once retain succeeds. */
   readonly reference: SessionReference | undefined
   /** Outcome of the reference’s initial opening attempt. */
   readonly ready: Promise<Readiness>
 
-  constructor(readonly generation: Generation, readonly id: SessionId) {
+  constructor(
+    readonly generation: Generation,
+    readonly id: SessionId,
+  ) {
     try {
-      const options = { source: 'embeddedAgentChat', signal: this.lifetime.signal, facets: { conversation: true } } as const
+      const options = {
+        source: 'embeddedAgentChat',
+        signal: this.lifetime.signal,
+        facets: { conversation: true },
+      } as const
       this.reference = generation.sessions.retain(id, options)
-      this.ready = this.reference.ready.then(binding => ({ binding }), (error: unknown) => ({ error }))
+      this.ready = this.reference.ready.then(
+        binding => ({ binding }),
+        (error: unknown) => ({ error }),
+      )
     } catch (error) {
       this.ready = Promise.resolve({ error })
     }
@@ -68,7 +84,8 @@ export class Connection {
     if (input.signal !== undefined) owners.push(input.signal)
     const waiting = AbortSignal.any(owners)
     const isAborted = () => waiting.aborted
-    const cancelled = () => failure(waiting.reason === deadline.reason && deadline.aborted ? 'timeout' : 'cancelled', this.id)
+    const cancelled = () =>
+      failure(waiting.reason === deadline.reason && deadline.aborted ? 'timeout' : 'cancelled', this.id)
     let ready: Readiness
     try {
       ready = await wait(this.ready, waiting)
@@ -93,23 +110,34 @@ export class Connection {
         mode,
         text: input.text,
         attachments: [],
-        onAccept: () => { observed.resolve(accepted) },
+        onAccept: () => {
+          observed.resolve(accepted)
+        },
       })
-      abandon = () => { submission.abandon() }
+      abandon = () => {
+        submission.abandon()
+      }
       // Reserving the submission can notify subscribers before the prompt is dispatched.
       if (isAborted()) {
         abandon()
         return cancelled()
       }
-      const receipt = session.prompt([{ type: 'text', text: input.text }], mode, undefined, submission.requestId)
-        .then(result => result.ok ? accepted : failure(
-          result.error.code === 'gateway/internal' || result.error.code === 'gateway/cancelled' ? 'transport' : 'rejected',
-          this.id,
-          result.error,
-        ), (error: unknown) => {
+      const receipt = session.prompt([{ type: 'text', text: input.text }], mode, undefined, submission.requestId).then(
+        result =>
+          result.ok
+            ? accepted
+            : failure(
+              result.error.code === 'gateway/internal' || result.error.code === 'gateway/cancelled'
+                ? 'transport'
+                : 'rejected',
+              this.id,
+              result.error,
+            ),
+        (error: unknown) => {
           abandon?.()
           return failure('transport', this.id, error)
-        })
+        },
+      )
       return await Promise.race([observed.promise, receipt])
     } catch (error) {
       abandon?.()

@@ -35,7 +35,9 @@ class Source<T> {
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
-    return () => { this.listeners.delete(listener) }
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   set(value: T): void {
@@ -52,7 +54,10 @@ export class Generation {
   /** Visible occurrences consumed by the registered overlay. */
   readonly requests = new Source(noRequests)
 
-  constructor(readonly sessions: ISessions, readonly openSession: (id: SessionReference['sessionId']) => void) {}
+  constructor(
+    readonly sessions: ISessions,
+    readonly openSession: (id: SessionReference['sessionId']) => void,
+  ) {}
 
   /**
    * Register a visible occurrence for rendering through the official Slot owner.
@@ -82,7 +87,10 @@ class Runtime extends Source<Generation | null> implements AgentChatRuntime {
   }
 
   matches(ctx: Context): boolean {
-    return this.context === ctx || dependencies.every(name => this.context[Context.isolate][name] === ctx[Context.isolate][name])
+    return (
+      this.context === ctx ||
+      dependencies.every(name => this.context[Context.isolate][name] === ctx[Context.isolate][name])
+    )
   }
 }
 
@@ -109,41 +117,50 @@ export function install(ctx: Context): AgentChatRuntime {
   const runtime = new Runtime(ctx)
   ctx.effect(() => {
     Object.defineProperty(ctx, installation, { value: runtime, configurable: true })
-    return () => { Reflect.deleteProperty(ctx, installation) }
+    return () => {
+      Reflect.deleteProperty(ctx, installation)
+    }
   }, 'embedded agent chat: installation')
   const owner = inherited === undefined ? ctx : ctx.isolate(service)
   owner.reflect.provide(service, runtime)
 
   owner.inject([...dependencies], function embeddedAgentChat(scoped) {
     const slots = scoped.slots
-    slots.inject('shell.overlay', () => slots.inject('conversation.session', () => {
-      let deactivate: (() => void | Promise<void>) | undefined
-      const activate = () => {
-        // An isolated controller cannot use a registration owned by another renderer scope.
-        if (deactivate !== undefined || slots.spec('embeddedAgentChat.conversation') !== undefined) return
-        deactivate = scoped.effect(function* register() {
-          const generation = new Generation(scoped.sessions, (sessionId) => { scoped.uiWorkspace.openSession(sessionId) })
-          yield slots.register({
-            name: 'shell.overlay',
-            id: 'embedded-agent-chat',
-            children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-            inject: () => ({ hooks: { requests: generation.requests } }),
-          }, EmbeddedConversationPortals)
-          yield slots.register({ name: 'embeddedAgentChat.conversation' }, ConversationContent)
-          runtime.set(generation)
-          yield () => {
-            generation.dispose()
-            runtime.set(null)
-          }
-        }, 'embedded agent chat: renderer registration')
-      }
-      const unsubscribe = slots.subscribe('embeddedAgentChat.conversation', activate)
-      activate()
-      return () => {
-        unsubscribe()
-        void deactivate?.()
-      }
-    }))
+    slots.inject('shell.overlay', () =>
+      slots.inject('conversation.session', () => {
+        let deactivate: (() => void | Promise<void>) | undefined
+        const activate = () => {
+          // An isolated controller cannot use a registration owned by another renderer scope.
+          if (deactivate !== undefined || slots.spec('embeddedAgentChat.conversation') !== undefined) return
+          deactivate = scoped.effect(function* register() {
+            const generation = new Generation(scoped.sessions, (sessionId) => {
+              scoped.uiWorkspace.openSession(sessionId)
+            })
+            yield slots.register(
+              {
+                name: 'shell.overlay',
+                id: 'embedded-agent-chat',
+                children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
+                inject: () => ({ hooks: { requests: generation.requests } }),
+              },
+              EmbeddedConversationPortals,
+            )
+            yield slots.register({ name: 'embeddedAgentChat.conversation' }, ConversationContent)
+            runtime.set(generation)
+            yield () => {
+              generation.dispose()
+              runtime.set(null)
+            }
+          }, 'embedded agent chat: renderer registration')
+        }
+        const unsubscribe = slots.subscribe('embeddedAgentChat.conversation', activate)
+        activate()
+        return () => {
+          unsubscribe()
+          void deactivate?.()
+        }
+      }),
+    )
   })
   return runtime
 }

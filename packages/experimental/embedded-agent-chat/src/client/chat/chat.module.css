@@ -122,25 +122,37 @@
 
 .resize[data-edge='n'],
 .resize[data-edge='nw'],
-.resize[data-edge='ne'] { inset-block-start: 0; }
+.resize[data-edge='ne'] {
+  inset-block-start: 0;
+}
 
 .resize[data-edge='s'],
 .resize[data-edge='sw'],
-.resize[data-edge='se'] { inset-block-end: 0; }
+.resize[data-edge='se'] {
+  inset-block-end: 0;
+}
 
 .resize[data-edge='w'],
 .resize[data-edge='nw'],
-.resize[data-edge='sw'] { inset-inline-start: 0; }
+.resize[data-edge='sw'] {
+  inset-inline-start: 0;
+}
 
 .resize[data-edge='e'],
 .resize[data-edge='ne'],
-.resize[data-edge='se'] { inset-inline-end: 0; }
+.resize[data-edge='se'] {
+  inset-inline-end: 0;
+}
 
 .resize[data-edge='nw'],
-.resize[data-edge='se'] { cursor: nwse-resize; }
+.resize[data-edge='se'] {
+  cursor: nwse-resize;
+}
 
 .resize[data-edge='ne'],
-.resize[data-edge='sw'] { cursor: nesw-resize; }
+.resize[data-edge='sw'] {
+  cursor: nesw-resize;
+}
 
 .visuallyHidden {
   position: absolute;

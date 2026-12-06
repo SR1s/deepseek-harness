@@ -32,9 +32,8 @@ export interface PortalRequest {
   readonly busyLabel: string
 }
 
-type PortalProps = PropsRuntime<'shell.overlay'>
-  & PropsRenderSlots<ConversationSlot>
-  & { useRequests: <T>(select: (requests: readonly PortalRequest[]) => T) => T }
+type PortalProps = PropsRuntime<'shell.overlay'> &
+  PropsRenderSlots<ConversationSlot> & { useRequests: <T>(select: (requests: readonly PortalRequest[]) => T) => T }
 
 function FixedChatView({ renderSlot }: ConversationViewsProps) {
   return renderSlot('conversation.session', { view: 'chat' })
@@ -46,27 +45,35 @@ function FixedChatView({ renderSlot }: ConversationViewsProps) {
  * @returns The embedded Conversation with the chat view selected.
  */
 export function ConversationContent({ renderFactorySlot }: PropsRuntime<ConversationSlot> & PropsRenderFactories) {
-  return renderFactorySlot('conversation.content', {
-    variant: 'embedded',
-    phase: 'active',
-    hero: false,
-    onWorkspaceSelected: () => Promise.resolve(),
-  }, { slots: { views: FixedChatView } })
+  return renderFactorySlot(
+    'conversation.content',
+    {
+      variant: 'embedded',
+      phase: 'active',
+      hero: false,
+      onWorkspaceSelected: () => Promise.resolve(),
+    },
+    { slots: { views: FixedChatView } },
+  )
 }
 
-function Occurrence({ request, owner, first }: {
-  request: PortalRequest
-  owner: PortalProps
-  first: boolean
-}) {
+function Occurrence({ request, owner, first }: { request: PortalRequest; owner: PortalProps; first: boolean }) {
   const { SessionProvider, renderSlot, usePanelInfo, useSessionRetainInfo } = owner
   const retain = useSessionRetainInfo(request.reference.sessionId)?.retainedBy
   const mainVisible = usePanelInfo(info => info.activePanelId === null)
-  const occupied = !first || (mainVisible && retain?.mainView !== undefined)
-    || retain?.sidebarChat !== undefined || retain?.sidechat !== undefined
-  return createPortal(occupied
-    ? <p role="status">{request.busyLabel}</p>
-    : <SessionProvider session={request.reference}>{renderSlot('embeddedAgentChat.conversation', {})}</SessionProvider>, request.target)
+  const occupied =
+    !first ||
+    (mainVisible && retain?.mainView !== undefined) ||
+    retain?.sidebarChat !== undefined ||
+    retain?.sidechat !== undefined
+  return createPortal(
+    occupied ? (
+      <p role="status">{request.busyLabel}</p>
+    ) : (
+      <SessionProvider session={request.reference}>{renderSlot('embeddedAgentChat.conversation', {})}</SessionProvider>
+    ),
+    request.target,
+  )
 }
 
 /**
@@ -77,10 +84,14 @@ function Occurrence({ request, owner, first }: {
 export function EmbeddedConversationPortals(props: PortalProps) {
   const requests = props.useRequests(value => value)
   const editors = new Set<string>()
-  return <>{requests.map((request) => {
-    const id = request.reference.sessionId
-    const first = !editors.has(id)
-    editors.add(id)
-    return <Occurrence key={request.id} request={request} owner={props} first={first} />
-  })}</>
+  return (
+    <>
+      {requests.map((request) => {
+        const id = request.reference.sessionId
+        const first = !editors.has(id)
+        editors.add(id)
+        return <Occurrence key={request.id} request={request} owner={props} first={first} />
+      })}
+    </>
+  )
 }

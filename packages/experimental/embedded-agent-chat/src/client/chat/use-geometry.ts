@@ -1,12 +1,26 @@
 /** Bounded floating and docked conversation geometry. */
 import {
-  useLayoutEffect, useRef, useState,
-  type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
 } from 'react'
 import type { AgentChatProps } from './types.ts'
 
-interface Geometry { x: number; y: number; width: number; height: number }
-interface Bounds { width: number; height: number }
+interface Geometry {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+interface Bounds {
+  width: number
+  height: number
+}
 type Mode = 'window' | 'dock'
 type Edge = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 type Operation = Edge | 'move'
@@ -17,9 +31,16 @@ const minimum = { width: 260, height: 200 }
 function valid(value: unknown): value is Geometry {
   if (typeof value !== 'object' || value === null) return false
   const fields = value as Partial<Geometry>
-  return Number.isFinite(fields.x) && Number.isFinite(fields.y) &&
-    typeof fields.width === 'number' && Number.isFinite(fields.width) && fields.width > 0 &&
-    typeof fields.height === 'number' && Number.isFinite(fields.height) && fields.height > 0
+  return (
+    Number.isFinite(fields.x) &&
+    Number.isFinite(fields.y) &&
+    typeof fields.width === 'number' &&
+    Number.isFinite(fields.width) &&
+    fields.width > 0 &&
+    typeof fields.height === 'number' &&
+    Number.isFinite(fields.height) &&
+    fields.height > 0
+  )
 }
 
 function initial(props: AgentChatProps): Geometry {
@@ -46,11 +67,15 @@ function within(value: Geometry, bounds: Bounds): Geometry {
 
 function update(value: Geometry, operation: Operation, dx: number, dy: number, bounds: Bounds, mode: Mode): Geometry {
   if (operation === 'move') return within({ ...value, x: value.x + dx, y: value.y + dy }, bounds)
-  if (mode === 'dock') return within({
-    ...value,
-    width: value.width - (operation.includes('w') ? dx : 0),
-    height: value.height - (operation.includes('n') ? dy : 0),
-  }, bounds)
+  if (mode === 'dock')
+    return within(
+      {
+        ...value,
+        width: value.width - (operation.includes('w') ? dx : 0),
+        height: value.height - (operation.includes('n') ? dy : 0),
+      },
+      bounds,
+    )
   const { x, y, width, height } = value
   const left = operation.includes('w') ? limit(x + dx, 0, Math.max(0, x + width - minimum.width)) : x
   const top = operation.includes('n') ? limit(y + dy, 0, Math.max(0, y + height - minimum.height)) : y
@@ -66,10 +91,18 @@ function update(value: Geometry, operation: Operation, dx: number, dy: number, b
  * @param visible - Whether the panel has a committed element to measure.
  * @returns Element ref, placement styles and move/resize control handlers.
  */
-export function useGeometry(props: AgentChatProps, mode: Mode, visible: boolean): {
+export function useGeometry(
+  props: AgentChatProps,
+  mode: Mode,
+  visible: boolean,
+): {
   panel: RefObject<HTMLElement | null>
-  controls: (operation: Operation) => Pick<ButtonHTMLAttributes<HTMLButtonElement>,
-    'onPointerDown' | 'onPointerMove' | 'onLostPointerCapture' | 'onKeyDown'>
+  controls: (
+    operation: Operation,
+  ) => Pick<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    'onPointerDown' | 'onPointerMove' | 'onLostPointerCapture' | 'onKeyDown'
+  >
   style: CSSProperties
   edges: readonly Edge[]
 } {
@@ -82,7 +115,10 @@ export function useGeometry(props: AgentChatProps, mode: Mode, visible: boolean)
     const container = mode === 'dock' ? anchor?.parentElement : anchor
     if (!visible || anchor == null || container == null) return
     const measure = () => {
-      setBounds({ width: container.clientWidth, height: Math.max(0, container.clientHeight - (mode === 'dock' ? anchor.offsetHeight : 0)) })
+      setBounds({
+        width: container.clientWidth,
+        height: Math.max(0, container.clientHeight - (mode === 'dock' ? anchor.offsetHeight : 0)),
+      })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(container)
@@ -114,7 +150,14 @@ export function useGeometry(props: AgentChatProps, mode: Mode, visible: boolean)
     onPointerMove(event: PointerEvent<HTMLButtonElement>) {
       const pointer = drag.current
       if (pointer?.id !== event.pointerId || bounds === null) return
-      pointer.last = update(pointer.start, operation, event.clientX - pointer.x, event.clientY - pointer.y, bounds, mode)
+      pointer.last = update(
+        pointer.start,
+        operation,
+        event.clientX - pointer.x,
+        event.clientY - pointer.y,
+        bounds,
+        mode,
+      )
       setDesired(pointer.last)
     },
     onLostPointerCapture(event: PointerEvent<HTMLButtonElement>) {
@@ -134,7 +177,8 @@ export function useGeometry(props: AgentChatProps, mode: Mode, visible: boolean)
     },
   })
   const style: CSSProperties = {
-    width: geometry.width, height: geometry.height,
+    width: geometry.width,
+    height: geometry.height,
     ...(mode === 'window' ? { left: geometry.x, top: geometry.y } : {}),
   }
   return { panel, controls, style, edges: mode === 'window' ? windowEdges : dockEdges }

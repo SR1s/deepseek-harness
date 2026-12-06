@@ -12,8 +12,15 @@ export type ChatSendResult =
   | { readonly ok: true; readonly status: 'accepted'; readonly sessionId: string }
   | {
     readonly ok: false
-    readonly code: 'no-session' | 'invalid-message' | 'unavailable' | 'not-ready'
-      | 'timeout' | 'cancelled' | 'rejected' | 'transport'
+    readonly code:
+        | 'no-session'
+        | 'invalid-message'
+        | 'unavailable'
+        | 'not-ready'
+        | 'timeout'
+        | 'cancelled'
+        | 'rejected'
+        | 'transport'
     readonly sessionId: string | null
     readonly error?: unknown
   }
