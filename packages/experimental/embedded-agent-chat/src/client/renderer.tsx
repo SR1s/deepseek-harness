@@ -6,7 +6,12 @@ import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversa
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { InjectFace, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {
+  InjectFace,
+  PropsRenderFactories,
+  PropsRenderSlots,
+  PropsRuntime,
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createPortal } from 'react-dom'
 
@@ -31,9 +36,11 @@ interface Occurrence extends Request {
   readonly ownsComposer: boolean
 }
 
-type OutletProps = PropsRuntime<'shell.overlay'> & PropsRenderSlots<ConversationSlot> & InjectFace<{
-  hooks: { embeddedConversations: SnapshotStore<readonly Occurrence[]> }
-}>
+type OutletProps = PropsRuntime<'shell.overlay'> &
+  PropsRenderSlots<ConversationSlot> &
+  InjectFace<{
+    hooks: { embeddedConversations: SnapshotStore<readonly Occurrence[]> }
+  }>
 
 function Outlet({ useEmbeddedConversations, useSessionRetainInfo, SessionProvider, renderSlot }: OutletProps) {
   const requests = useEmbeddedConversations(value => value)
@@ -57,9 +64,12 @@ function ConversationPortal({ request, useSessionRetainInfo, SessionProvider, re
     const retained = info?.retainedBy
     return retained !== undefined && ('mainView' in retained || 'sidebarChat' in retained || 'sidechat' in retained)
   })
-  const content = reserved || !request.ownsComposer
-    ? <p role="status">{request.busy}</p>
-    : <SessionProvider session={request.reference}>{renderSlot('embeddedAgentChat.conversation', {})}</SessionProvider>
+  const content =
+    reserved || !request.ownsComposer ? (
+      <p role="status">{request.busy}</p>
+    ) : (
+      <SessionProvider session={request.reference}>{renderSlot('embeddedAgentChat.conversation', {})}</SessionProvider>
+    )
   return createPortal(content, request.container)
 }
 
@@ -68,11 +78,18 @@ function ConversationView({ renderSlot }: ConversationViewsProps) {
 }
 
 function ConversationContent({ renderFactorySlot }: PropsRuntime<ConversationSlot> & PropsRenderFactories) {
-  return renderFactorySlot('conversation.content', {
-    variant: 'embedded', phase: 'active', hero: false, onWorkspaceSelected: async () => {},
-  }, {
-    slots: { views: ConversationView },
-  })
+  return renderFactorySlot(
+    'conversation.content',
+    {
+      variant: 'embedded',
+      phase: 'active',
+      hero: false,
+      onWorkspaceSelected: async () => {},
+    },
+    {
+      slots: { views: ConversationView },
+    },
+  )
 }
 
 /**
@@ -80,15 +97,22 @@ function ConversationContent({ renderFactorySlot }: PropsRuntime<ConversationSlo
  * @param ctx - Cordis child owning both slot registrations.
  * @param generationRequests - visible mounts owned by this dependency generation.
  */
-export function registerOutlet(ctx: Context, generationRequests: SnapshotStore<readonly Occurrence[]>): Iterable<() => void> {
-  return function* () {
-    yield ctx.slots.register({
-      name: 'shell.overlay', id: 'embedded-agent-chat',
-      children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-      inject: () => ({ hooks: { embeddedConversations: generationRequests } }),
-    }, Outlet)
+export function registerOutlet(
+  ctx: Context,
+  generationRequests: SnapshotStore<readonly Occurrence[]>,
+): Iterable<() => void> {
+  return (function* () {
+    yield ctx.slots.register(
+      {
+        name: 'shell.overlay',
+        id: 'embedded-agent-chat',
+        children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
+        inject: () => ({ hooks: { embeddedConversations: generationRequests } }),
+      },
+      Outlet,
+    )
     yield ctx.slots.register({ name: 'embeddedAgentChat.conversation' }, ConversationContent)
-  }()
+  })()
 }
 
 /**
@@ -102,15 +126,22 @@ export function conversationOutlet() {
 
   function update(): void {
     const claimed = new Set<SessionBinding['session']>()
-    displayed.set([...requests].map((request) => {
-      const session = request.binding.session
-      const ownsComposer = !claimed.has(session)
-      claimed.add(session)
-      return { ...request, ownsComposer }
-    }))
+    displayed.set(
+      [...requests].map((request) => {
+        const session = request.binding.session
+        const ownsComposer = !claimed.has(session)
+        claimed.add(session)
+        return { ...request, ownsComposer }
+      }),
+    )
   }
 
-  function mount(reference: SessionReference, binding: SessionBinding, container: HTMLElement, busy: string): () => void {
+  function mount(
+    reference: SessionReference,
+    binding: SessionBinding,
+    container: HTMLElement,
+    busy: string,
+  ): () => void {
     const request = { reference, binding, container, busy, id: nextId++ }
     requests.add(request)
     update()

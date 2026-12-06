@@ -14,33 +14,62 @@ const initialDockSize = { width: 560, height: 660 }
  * @param props - controlled Session, ref, and presentation options.
  * @returns the Dock entry and its panel while expanded.
  */
-export const AgentChatDock = forwardRef<AgentChatController, Omit<AgentChatViewProps, 'ref'>>(function AgentChatDock(props, ref) {
-  const view = useChatView({ ref, sessionId: props.sessionId })
-  const { measureRef, visual, gesture } = usePanelGeometry({
-    layout: 'docked', initialSize: props.initialSize ?? initialDockSize, persistenceKey: props.persistenceKey,
-  })
-  const labels = chatLabels(props.labels)
-  const style = visual === undefined ? { right: 0, bottom: 0 } : {
-    right: 0, bottom: 0, width: visual.width, height: visual.height,
-  }
-  const edges = dockEdges.map(edge => (
-    <button type="button" key={edge} className={css.resize} data-edge={edge} aria-label={labels.resize} {...gesture(edge)} />
-  ))
+export const AgentChatDock = forwardRef<AgentChatController, Omit<AgentChatViewProps, 'ref'>>(
+  function AgentChatDock(props, ref) {
+    const view = useChatView({ ref, sessionId: props.sessionId })
+    const { measureRef, visual, gesture } = usePanelGeometry({
+      layout: 'docked',
+      initialSize: props.initialSize ?? initialDockSize,
+      persistenceKey: props.persistenceKey,
+    })
+    const labels = chatLabels(props.labels)
+    const style =
+      visual === undefined
+        ? { right: 0, bottom: 0 }
+        : {
+          right: 0,
+          bottom: 0,
+          width: visual.width,
+          height: visual.height,
+        }
+    const edges = dockEdges.map(edge => (
+      <button
+        type="button"
+        key={edge}
+        className={css.resize}
+        data-edge={edge}
+        aria-label={labels.resize}
+        {...gesture(edge)}
+      />
+    ))
 
-  return (
-    <div className={css.dock}>
-      <button type="button" className={css.entry} aria-label={view.visible ? labels.hide : labels.expand}
-        aria-expanded={view.visible} onClick={view.visible ? view.hide : view.open}>
-        {props.icon}
-        {props.title}
-      </button>
-      {view.visible && (
-        <div className={css.dockSurface} ref={measureRef}>
-          <ChatPanel view={view} labels={labels} title={props.title} icon={props.icon} className={props.className} style={style}>
-            {edges}
-          </ChatPanel>
-        </div>
-      )}
-    </div>
-  )
-})
+    return (
+      <div className={css.dock}>
+        <button
+          type="button"
+          className={css.entry}
+          aria-label={view.visible ? labels.hide : labels.expand}
+          aria-expanded={view.visible}
+          onClick={view.visible ? view.hide : view.open}
+        >
+          {props.icon}
+          {props.title}
+        </button>
+        {view.visible && (
+          <div className={css.dockSurface} ref={measureRef}>
+            <ChatPanel
+              view={view}
+              labels={labels}
+              title={props.title}
+              icon={props.icon}
+              className={props.className}
+              style={style}
+            >
+              {edges}
+            </ChatPanel>
+          </div>
+        )}
+      </div>
+    )
+  },
+)

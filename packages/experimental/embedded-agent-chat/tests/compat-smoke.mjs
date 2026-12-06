@@ -34,7 +34,11 @@ async function installConsumer() {
   const output = await build({
     entryPoints: [fileURLToPath(new URL('./fixtures/business.tsx', import.meta.url))],
     outfile: join(root, 'browser.js'),
-    bundle: true, write: false, format: 'cjs', jsx: 'automatic', platform: 'browser',
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    jsx: 'automatic',
+    platform: 'browser',
     external: ['react', 'react-dom', '@deepseek-ai/cordis', '@deepseek-ai/dsh-client-store'],
     loader: { '.module.css': 'local-css' },
     define: {
@@ -45,34 +49,43 @@ async function installConsumer() {
   const js = output.outputFiles.find(file => file.path.endsWith('.js')).text
   const css = output.outputFiles.find(file => file.path.endsWith('.css')).text
   await Promise.all([
-    writeFile(join(root, 'package.json'), JSON.stringify({
-      name: consumer, version: '0.0.0', type: 'module',
-      exports: { '.': './host.js', './client': './browser.js', './package.json': './package.json' },
-      dsh: { client: { platform: 'web' } },
-    })),
+    writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: consumer,
+        version: '0.0.0',
+        type: 'module',
+        exports: { '.': './host.js', './client': './browser.js', './package.json': './package.json' },
+        dsh: { client: { platform: 'web' } },
+      }),
+    ),
     writeFile(join(root, 'host.js'), 'export function apply() {}\n'),
-    writeFile(join(root, 'browser.js'), [
-      'window.__ModuleLoader__.load({',
-      'id: ' + JSON.stringify(consumer) + ',',
-      'factory(require) {',
-      '  const module = { exports: {} };',
-      '  const style = document.createElement("style");',
-      '  style.textContent = ' + JSON.stringify(css) + ';',
-      '  document.head.append(style);',
-      js,
-      '  return module.exports;',
-      '}});',
-    ].join('\n')),
+    writeFile(
+      join(root, 'browser.js'),
+      [
+        'window.__ModuleLoader__.load({',
+        'id: ' + JSON.stringify(consumer) + ',',
+        'factory(require) {',
+        '  const module = { exports: {} };',
+        '  const style = document.createElement("style");',
+        '  style.textContent = ' + JSON.stringify(css) + ';',
+        '  document.head.append(style);',
+        js,
+        '  return module.exports;',
+        '}});',
+      ].join('\n'),
+    ),
   ])
 }
 
 async function seedRecording() {
   const manifest = yaml.load(await readFile(new URL('snapshot.yml', snapshotDir), 'utf8'))
   const rows = (await readFile(new URL(manifest.session.source, snapshotDir), 'utf8'))
-    .trimEnd().split('\n').map(line => JSON.parse(
-      line.replace(/\{\{(message|rpc):(\d+)\}\}/g, '$1-cre94-$2')
-        .replace(',"tools":"{{tools}}"', ''),
-    ))
+    .trimEnd()
+    .split('\n')
+    .map(line =>
+      JSON.parse(line.replace(/\{\{(message|rpc):(\d+)\}\}/g, '$1-cre94-$2').replace(',"tools":"{{tools}}"', '')),
+    )
   const [{ version: formatVersion, isSeeded, delegationDepth }, ...events] = rows
   const resolveRelease = createRequire(cli).resolve
   const [{ Context }, persistence] = await Promise.all([
@@ -83,7 +96,12 @@ async function seedRecording() {
   try {
     await seed.plugin(persistence, { root: join(home, 'sessions'), compression: 'none' })
     const handle = await seed.sessionPersistence.create({
-      version: formatVersion, isSeeded, delegationDepth, id: recordingId, cwd: scratch, createdAt: 1,
+      version: formatVersion,
+      isSeeded,
+      delegationDepth,
+      id: recordingId,
+      cwd: scratch,
+      createdAt: 1,
     })
     try {
       await handle.append(events.map((event, seq) => ({ ...event, seq, time: seq + 1 })))
@@ -110,9 +128,9 @@ function listening(child) {
       else resolveReady(url)
     }
     const timeout = setTimeout(() => finish(new Error('DSH Web startup timed out')), 60_000)
-    const exited = (code) => finish(new Error('DSH Web exited during startup with code ' + code))
-    const failed = (error) => finish(error)
-    const read = (data) => {
+    const exited = code => finish(new Error('DSH Web exited during startup with code ' + code))
+    const failed = error => finish(error)
+    const read = data => {
       const match = /^dsh web: (https?:\/\/\S+)/m.exec(String(data))
       if (match) finish(undefined, match[1])
     }
@@ -129,32 +147,42 @@ try {
   await installConsumer()
   const { path: recordingPath, recording } = await seedRecording()
   const patch = join(scratch, 'chat.overlay.yml')
-  await writeFile(patch, [
-    '- id: session-persistence-jsonl',
-    '  config:',
-    '    root: ' + JSON.stringify(join(home, 'sessions')),
-    '    compression: none',
-    '- id: ui-settings-models',
-    '  config:',
-    '    credentialOnboarding: false',
-    '- insert:',
-    ...manual ? [] : ['    - id: embedded-agent-chat', '      name: ' + JSON.stringify(pkg)],
-    '    - id: embedded-agent-chat-business-fixture',
-    '      name: ' + JSON.stringify(consumer),
-    '',
-  ].join('\n'))
+  await writeFile(
+    patch,
+    [
+      '- id: session-persistence-jsonl',
+      '  config:',
+      '    root: ' + JSON.stringify(join(home, 'sessions')),
+      '    compression: none',
+      '- id: ui-settings-models',
+      '  config:',
+      '    credentialOnboarding: false',
+      '- insert:',
+      ...(manual ? [] : ['    - id: embedded-agent-chat', '      name: ' + JSON.stringify(pkg)]),
+      '    - id: embedded-agent-chat-business-fixture',
+      '      name: ' + JSON.stringify(consumer),
+      '',
+    ].join('\n'),
+  )
   host = spawn(cli, ['web', '--patch', patch, '--no-open', '--port', '0'], {
-    cwd: scratch, env: { ...env, DSH_HOME: home },
+    cwd: scratch,
+    env: { ...env, DSH_HOME: home },
   })
-  const saveLog = (data) => { logs = (logs + String(data)).slice(-32_000) }
+  const saveLog = data => {
+    logs = (logs + String(data)).slice(-32_000)
+  }
   host.stderr.on('data', saveLog)
   host.stdout.on('data', saveLog)
   const url = await listening(host)
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH })
   page = await browser.newPage({ viewport: { width: 1280, height: 850 }, locale: 'en-US' })
   const errors = []
-  page.on('pageerror', error => { errors.push(error.message) })
-  page.on('console', message => { if (message.type() === 'error') saveLog(message.text() + '\n') })
+  page.on('pageerror', error => {
+    errors.push(error.message)
+  })
+  page.on('console', message => {
+    if (message.type() === 'error') saveLog(message.text() + '\n')
+  })
   page.setDefaultTimeout(12_000)
   await page.goto(url)
   await page.getByRole('dialog', { name: 'Preview Notice' }).getByRole('button', { name: 'Continue' }).click()

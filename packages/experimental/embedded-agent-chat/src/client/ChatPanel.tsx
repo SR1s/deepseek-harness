@@ -30,20 +30,36 @@ function Conversation({ session, busy }: { session: ChatSession; busy: string })
 }
 
 function PanelBody({ view, labels }: Pick<PanelProps, 'view' | 'labels'>) {
-  if (view.runtime === undefined) return <p className={css.feedback} role="alert">{labels.unavailable}</p>
-  if (view.sessionId === null) return <p className={css.feedback} role="status">{labels.noSession}</p>
+  if (view.runtime === undefined)
+    return (
+      <p className={css.feedback} role="alert">
+        {labels.unavailable}
+      </p>
+    )
+  if (view.sessionId === null)
+    return (
+      <p className={css.feedback} role="status">
+        {labels.noSession}
+      </p>
+    )
   if (view.view?.kind === 'error') {
     return (
       <div className={css.feedback}>
         <p role="alert">{labels.sessionError}</p>
-        <button type="button" onClick={view.session?.retry}>{labels.retry}</button>
+        <button type="button" onClick={view.session?.retry}>
+          {labels.retry}
+        </button>
       </div>
     )
   }
   if (view.view?.kind === 'ready' && view.session !== undefined) {
     return <Conversation key={view.session.id} session={view.session} busy={labels.composerBusy} />
   }
-  return <p className={css.feedback} role="status">{labels.attaching}</p>
+  return (
+    <p className={css.feedback} role="status">
+      {labels.attaching}
+    </p>
+  )
 }
 
 /**
@@ -71,12 +87,25 @@ export function ChatPanel({ view, labels, title, icon, style, className, moveHan
         {moveHandle}
         {icon}
         <span className={css.title}>{title}</span>
-        <button type="button" className={css.control} aria-label={labels.openFull} title={labels.openFull} onClick={openFull} disabled={view.view?.kind !== 'ready'}>
+        <button
+          type="button"
+          className={css.control}
+          aria-label={labels.openFull}
+          title={labels.openFull}
+          onClick={openFull}
+          disabled={view.view?.kind !== 'ready'}
+        >
           <span className={css.openFullIcon} aria-hidden="true" />
         </button>
-        <button type="button" className={css.control} aria-label={labels.hide} title={labels.hide} onClick={view.hide}>—</button>
+        <button type="button" className={css.control} aria-label={labels.hide} title={labels.hide} onClick={view.hide}>
+          —
+        </button>
       </header>
-      {navigationFailed && <p className={css.feedback} role="alert">{labels.openFullError}</p>}
+      {navigationFailed && (
+        <p className={css.feedback} role="alert">
+          {labels.openFullError}
+        </p>
+      )}
       <PanelBody view={view} labels={labels} />
       {children}
     </section>

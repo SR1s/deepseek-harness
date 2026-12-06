@@ -44,7 +44,9 @@ export function useChatView(props: Pick<AgentChatViewProps, 'ref' | 'sessionId'>
     const next = runtime !== undefined && sessionId !== null ? new ChatSession(runtime, sessionId) : undefined
     target.current = { runtime, sessionId, session: next }
     setSession(next)
-    return () => { next?.dispose() }
+    return () => {
+      next?.dispose()
+    }
   }, [runtime, sessionId])
 
   const current = session?.runtime === runtime && session?.id === sessionId ? session : undefined
@@ -54,14 +56,22 @@ export function useChatView(props: Pick<AgentChatViewProps, 'ref' | 'sessionId'>
     if (visible && current !== undefined) void current.connect()
   }, [visible, current])
 
-  function open(): void { setVisible(true) }
-  function hide(): void { setVisible(false) }
+  function open(): void {
+    setVisible(true)
+  }
+  function hide(): void {
+    setVisible(false)
+  }
 
   useImperativeHandle(ref, () => {
     const owner = mount.current
     return {
-      open() { if (owner?.active) open() },
-      hide() { if (owner?.active) hide() },
+      open() {
+        if (owner?.active) open()
+      },
+      hide() {
+        if (owner?.active) hide()
+      },
       async send(input: ChatSendInput): Promise<ChatSendResult> {
         const captured = target.current
         if (!owner?.active) return { ok: false, code: 'cancelled', sessionId: captured.sessionId }

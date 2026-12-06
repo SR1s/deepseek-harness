@@ -11,7 +11,13 @@ const unsubscribed = () => () => {}
  * @param props - installed Runtime and the subtree that can use it.
  * @returns the subtree, also when the Runtime is unavailable.
  */
-export function AgentChatRuntimeProvider({ runtime, children }: { runtime?: InstalledAgentChat | undefined; children: ReactNode }) {
+export function AgentChatRuntimeProvider({
+  runtime,
+  children,
+}: {
+  runtime?: InstalledAgentChat | undefined
+  children: ReactNode
+}) {
   const source = runtime === undefined ? undefined : runtimeSource(runtime)
   const current = useSyncExternalStore(source?.subscribe ?? unsubscribed, source?.getSnapshot ?? absent, absent)
   return <RuntimeContext.Provider value={current}>{children}</RuntimeContext.Provider>

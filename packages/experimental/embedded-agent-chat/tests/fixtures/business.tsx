@@ -8,13 +8,20 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { useRef, useState } from 'react'
 import {
-  AgentChatDock, AgentChatRuntimeProvider, AgentChatWindow, install, type AgentChatController,
+  AgentChatDock,
+  AgentChatRuntimeProvider,
+  AgentChatWindow,
+  install,
+  type AgentChatController,
 } from '@deepseek-ai/dsh-embedded-agent-chat/client'
 
 declare const __EMBEDDED_CHAT_EXPLICIT_INSTALL__: boolean
 declare const __EMBEDDED_CHAT_RECORDED_SESSION__: SessionId
 
-function Business({ createSession, recordedSession }: {
+function Business({
+  createSession,
+  recordedSession,
+}: {
   createSession: ISessions['create']
   recordedSession: SessionId | null
 }) {
@@ -33,19 +40,40 @@ function Business({ createSession, recordedSession }: {
     setReceipt(result.ok ? result.status : result.code)
   }
 
-  function chooseSession() { void selectSession() }
-  function chooseRecording() { select(recordedSession) }
-  function submitPrompt() { void send() }
+  function chooseSession() {
+    void selectSession()
+  }
+  function chooseRecording() {
+    select(recordedSession)
+  }
+  function submitPrompt() {
+    void send()
+  }
 
   return (
-    <div data-test-business style={{
-      position: 'absolute', inset: '68px 8px 8px', display: 'flex', flexDirection: 'column',
-      pointerEvents: 'none', zIndex: 50,
-    }}>
+    <div
+      data-test-business
+      style={{
+        position: 'absolute',
+        inset: '68px 8px 8px',
+        display: 'flex',
+        flexDirection: 'column',
+        pointerEvents: 'none',
+        zIndex: 50,
+      }}
+    >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, pointerEvents: 'auto', alignSelf: 'flex-end' }}>
-        <button onClick={() => { window.current?.open() }}>Open test window</button>
+        <button
+          onClick={() => {
+            window.current?.open()
+          }}
+        >
+          Open test window
+        </button>
         <button onClick={chooseSession}>Choose test session</button>
-        <button onClick={chooseRecording} disabled={recordedSession === null}>Choose recorded session</button>
+        <button onClick={chooseRecording} disabled={recordedSession === null}>
+          Choose recorded session
+        </button>
         <button onClick={submitPrompt}>Submit test prompt</button>
         <output>{receipt}</output>
       </div>
@@ -75,8 +103,14 @@ export function apply(ctx: Context) {
         </AgentChatRuntimeProvider>
       )
     }
-    scope.slots.inject('shell.overlay', () => scope.slots.register({
-      name: 'shell.overlay', id: 'embedded-agent-chat.test-business',
-    }, BusinessEntry))
+    scope.slots.inject('shell.overlay', () =>
+      scope.slots.register(
+        {
+          name: 'shell.overlay',
+          id: 'embedded-agent-chat.test-business',
+        },
+        BusinessEntry,
+      ),
+    )
   })
 }

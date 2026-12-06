@@ -16,7 +16,15 @@ export type ChatSendResult =
   | { ok: true; status: 'accepted'; sessionId: SessionId }
   | {
     ok: false
-    code: 'no-session' | 'invalid-message' | 'unavailable' | 'not-ready' | 'timeout' | 'cancelled' | 'rejected' | 'transport'
+    code:
+        | 'no-session'
+        | 'invalid-message'
+        | 'unavailable'
+        | 'not-ready'
+        | 'timeout'
+        | 'cancelled'
+        | 'rejected'
+        | 'transport'
     sessionId: SessionId | null
     error?: unknown
   }

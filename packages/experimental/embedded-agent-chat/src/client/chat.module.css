@@ -38,7 +38,9 @@
   white-space: nowrap;
 }
 
-.control, .move, .entry {
+.control,
+.move,
+.entry {
   display: inline-grid;
   place-items: center;
   background: transparent;
@@ -50,8 +52,15 @@
   cursor: pointer;
 }
 
-.control:hover, .move:hover, .entry:hover { background: var(--dsw-alias-bg-layer-2, ButtonFace); }
-.control:disabled { opacity: 0.45; cursor: default; }
+.control:hover,
+.move:hover,
+.entry:hover {
+  background: var(--dsw-alias-bg-layer-2, ButtonFace);
+}
+.control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 
 .openFullIcon {
   position: relative;
@@ -80,12 +89,32 @@
   transform: rotate(-45deg);
   transform-origin: right;
 }
-.move { cursor: grab; touch-action: none; }
-.move:active { cursor: grabbing; }
+.move {
+  cursor: grab;
+  touch-action: none;
+}
+.move:active {
+  cursor: grabbing;
+}
 
-.feedback, .conversation > p { padding: 12px; margin: 0; }
-.content, .conversation { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.conversation > * { flex: 1; min-height: 0; min-width: 0; }
+.feedback,
+.conversation > p {
+  padding: 12px;
+  margin: 0;
+}
+.content,
+.conversation {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conversation > * {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
 
 .resize {
   position: absolute;
@@ -96,15 +125,38 @@
   touch-action: none;
 }
 
-.resize:is([data-edge='n'], [data-edge='s']) { inset-inline: 10px; height: 8px; cursor: ns-resize; }
-.resize:is([data-edge='w'], [data-edge='e']) { inset-block: 10px; width: 8px; cursor: ew-resize; }
-.resize:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw']) { width: 12px; height: 12px; }
-.resize:is([data-edge='ne'], [data-edge='sw']) { cursor: nesw-resize; }
-.resize:is([data-edge='nw'], [data-edge='se']) { cursor: nwse-resize; }
-.resize:is([data-edge='n'], [data-edge='ne'], [data-edge='nw']) { top: -3px; }
-.resize:is([data-edge='s'], [data-edge='se'], [data-edge='sw']) { bottom: -3px; }
-.resize:is([data-edge='e'], [data-edge='ne'], [data-edge='se']) { right: -3px; }
-.resize:is([data-edge='w'], [data-edge='nw'], [data-edge='sw']) { left: -3px; }
+.resize:is([data-edge='n'], [data-edge='s']) {
+  inset-inline: 10px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.resize:is([data-edge='w'], [data-edge='e']) {
+  inset-block: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.resize:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw']) {
+  width: 12px;
+  height: 12px;
+}
+.resize:is([data-edge='ne'], [data-edge='sw']) {
+  cursor: nesw-resize;
+}
+.resize:is([data-edge='nw'], [data-edge='se']) {
+  cursor: nwse-resize;
+}
+.resize:is([data-edge='n'], [data-edge='ne'], [data-edge='nw']) {
+  top: -3px;
+}
+.resize:is([data-edge='s'], [data-edge='se'], [data-edge='sw']) {
+  bottom: -3px;
+}
+.resize:is([data-edge='e'], [data-edge='ne'], [data-edge='se']) {
+  right: -3px;
+}
+.resize:is([data-edge='w'], [data-edge='nw'], [data-edge='sw']) {
+  left: -3px;
+}
 
 .dock {
   display: flex;
@@ -120,4 +172,11 @@
   z-index: 10;
 }
 
-.entry { position: relative; z-index: 11; pointer-events: auto; display: inline-flex; gap: 6px; padding-inline: 10px; }
+.entry {
+  position: relative;
+  z-index: 11;
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 6px;
+  padding-inline: 10px;
+}

@@ -9,7 +9,13 @@ import { createRef, StrictMode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { runtimeSource } from '../src/client/runtime.ts'
 import { apply } from '../src/client/index.ts'
-import { AgentChatDock, AgentChatRuntimeProvider, AgentChatWindow, install, type AgentChatController } from '../src/client/react.ts'
+import {
+  AgentChatDock,
+  AgentChatRuntimeProvider,
+  AgentChatWindow,
+  install,
+  type AgentChatController,
+} from '../src/client/react.ts'
 
 class MockResizeObserver {
   observe() {}
@@ -28,15 +34,20 @@ function TestShell({ renderSlot }: PropsRenderSlots<'shell.overlay' | 'conversat
 async function setup({ load = false } = {}) {
   vi.stubGlobal('ResizeObserver', MockResizeObserver)
   const ctx = new Context()
-  const sessions = new TestSessions(async (action) => { await action() }, ctx)
+  const sessions = new TestSessions(async (action) => {
+    await action()
+  }, ctx)
   const slots = new SlotRegistry(ctx)
-  const registration = slots.register({
-    name: 'root',
-    children: {
-      'shell.overlay': { kind: 'list', scope: 'root' },
-      'conversation.session': { kind: 'single', scope: 'session' },
+  const registration = slots.register(
+    {
+      name: 'root',
+      children: {
+        'shell.overlay': { kind: 'list', scope: 'root' },
+        'conversation.session': { kind: 'single', scope: 'session' },
+      },
     },
-  }, TestShell)
+    TestShell,
+  )
   ctx.provide('uiSession', {} as Context['uiSession'])
   ctx.provide('uiWorkspace', { openSession: vi.fn() } as Partial<Context['uiWorkspace']> as Context['uiWorkspace'])
   ctx.provide('uiConversation', {} as Context['uiConversation'])
@@ -53,7 +64,13 @@ async function setup({ load = false } = {}) {
   runtime ??= ctx.get('embeddedAgentChatRuntime')
   if (runtime === undefined) throw new Error('Embedded Agent Chat Runtime did not install')
   return {
-    ctx, fiber, slots, sessions, stop, registration, runtime,
+    ctx,
+    fiber,
+    slots,
+    sessions,
+    stop,
+    registration,
+    runtime,
     async close() {
       cleanup()
       await sessions.disposeScopes()
@@ -68,7 +85,11 @@ it('opens an error view and resolves an explicit submission failure without a Pr
   render(<AgentChatWindow ref={ref} sessionId={null} title="Task assistant" />)
   expect(screen.queryByRole('region')).toBeNull()
   await act(async () => {
-    expect(await ref.current!.send({ text: 'Inspect the task' })).toEqual({ ok: false, code: 'unavailable', sessionId: null })
+    expect(await ref.current!.send({ text: 'Inspect the task' })).toEqual({
+      ok: false,
+      code: 'unavailable',
+      sessionId: null,
+    })
   })
   expect(screen.getByRole('alert').textContent).toBe('Chat is unavailable')
 })
@@ -82,12 +103,18 @@ it('installs once through the explicit entry, invalidates the old generation, an
     expect(harness.slots.entries('shell.overlay')).toHaveLength(1)
 
     harness.stop()
-    await waitFor(() => { expect(runtime.getSnapshot()).toBeUndefined() })
+    await waitFor(() => {
+      expect(runtime.getSnapshot()).toBeUndefined()
+    })
     expect(old?.signal.aborted).toBe(true)
     expect(harness.slots.entries('shell.overlay')).toHaveLength(0)
-    const replacement = new TestSessions(async (action) => { await action() }, harness.ctx)
+    const replacement = new TestSessions(async (action) => {
+      await action()
+    }, harness.ctx)
     harness.ctx.provide('sessions', replacement)
-    await waitFor(() => { expect(runtime.getSnapshot()).toBeDefined() })
+    await waitFor(() => {
+      expect(runtime.getSnapshot()).toBeDefined()
+    })
     expect(runtime.getSnapshot()).not.toBe(old)
     expect(runtime.getSnapshot()?.sessions).toBe(replacement)
     expect(harness.slots.entries('shell.overlay')).toHaveLength(1)
@@ -131,12 +158,24 @@ it('shares no Session references between Strict Mode Window and Dock mounts', as
     const count = () => harness.sessions.retainInfo(id).getSnapshot().referenceCount
     expect(count()).toBe(0)
     const controller = windowRef.current!
-    act(() => { controller.open(); dockRef.current!.open() })
-    await waitFor(() => { expect(count()).toBe(2) })
-    act(() => { controller.hide(); dockRef.current!.hide() })
+    act(() => {
+      controller.open()
+      dockRef.current!.open()
+    })
+    await waitFor(() => {
+      expect(count()).toBe(2)
+    })
+    act(() => {
+      controller.hide()
+      dockRef.current!.hide()
+    })
     expect(screen.queryAllByRole('region')).toHaveLength(0)
     expect(count()).toBe(2)
-    act(() => { controller.open(); controller.hide(); controller.open() })
+    act(() => {
+      controller.open()
+      controller.hide()
+      controller.open()
+    })
     expect(windowRef.current).toBe(controller)
     expect(count()).toBe(2)
     mounted.unmount()
@@ -155,7 +194,13 @@ it('captures the target before readiness, cancels obsolete waits, and awaits rea
     const begin = vi.fn(() => ({ requestId: 'submit-one' as SessionRequestId, abandon: vi.fn() }))
     const late = vi.fn()
     const prompt = vi.fn(() => receipt.promise)
-    const old = await harness.sessions.add({ id: 'old', initialOpen: async () => { await barrier.promise }, session: { prompt: late } })
+    const old = await harness.sessions.add({
+      id: 'old',
+      initialOpen: async () => {
+        await barrier.promise
+      },
+      session: { prompt: late },
+    })
     const next = await harness.sessions.add({ id: 'next', session: { beginSubmission: begin, prompt } })
     const ref = createRef<AgentChatController>()
     const tree = (id: typeof old) => (
@@ -181,8 +226,12 @@ it('captures the target before readiness, cancels obsolete waits, and awaits rea
     expect(late).not.toHaveBeenCalled()
 
     let sent!: ReturnType<AgentChatController['send']>
-    act(() => { sent = controller.send({ text: 'Exact text', delivery: 'steer' }) })
-    await waitFor(() => { expect(prompt).toHaveBeenCalledOnce() })
+    act(() => {
+      sent = controller.send({ text: 'Exact text', delivery: 'steer' })
+    })
+    await waitFor(() => {
+      expect(prompt).toHaveBeenCalledOnce()
+    })
     expect(prompt).toHaveBeenCalledWith([{ type: 'text', text: 'Exact text' }], 'steer', undefined, 'submit-one')
     mounted.unmount()
     receipt.resolve({ ok: true, value: { accepted: true } })
@@ -198,10 +247,18 @@ it('captures the target before readiness, cancels obsolete waits, and awaits rea
 it('releases a waiting reference and reconnects a visible Window after service replacement', async () => {
   const harness = await setup()
   const barrier = Promise.withResolvers<undefined>()
-  const replacement = new TestSessions(async (action) => { await action() }, harness.ctx)
+  const replacement = new TestSessions(async (action) => {
+    await action()
+  }, harness.ctx)
   try {
     const stalePrompt = vi.fn()
-    const id = await harness.sessions.add({ id: 'same', initialOpen: async () => { await barrier.promise }, session: { prompt: stalePrompt } })
+    const id = await harness.sessions.add({
+      id: 'same',
+      initialOpen: async () => {
+        await barrier.promise
+      },
+      session: { prompt: stalePrompt },
+    })
     await replacement.add({ id: 'same' })
     const ref = createRef<AgentChatController>()
     render(
@@ -211,7 +268,9 @@ it('releases a waiting reference and reconnects a visible Window after service r
     )
     const oldGeneration = runtimeSource(harness.runtime).getSnapshot()
     let pending!: ReturnType<AgentChatController['send']>
-    act(() => { pending = ref.current!.send({ text: 'Pending before replacement' }) })
+    act(() => {
+      pending = ref.current!.send({ text: 'Pending before replacement' })
+    })
     expect(harness.sessions.retainInfo(id).getSnapshot().referenceCount).toBe(1)
     await act(async () => {
       harness.stop()

@@ -26,7 +26,8 @@ function place(box: Box, bounds: Size, layout: Layout): Box {
   const width = clamp(box.width, Math.min(minimumWidth, bounds.width), bounds.width)
   const height = clamp(box.height, Math.min(minimumHeight, bounds.height), bounds.height)
   return {
-    width, height,
+    width,
+    height,
     x: layout === 'docked' ? bounds.width - width : clamp(box.x, 0, bounds.width - width),
     y: layout === 'docked' ? bounds.height - height : clamp(box.y, 0, bounds.height - height),
   }
@@ -53,8 +54,16 @@ function load(key: string | undefined): Box | undefined {
     const { width, height } = value
     const x = 'x' in value ? value.x : 'left' in value ? value.left : 0
     const y = 'y' in value ? value.y : 'top' in value ? value.top : 0
-    if (typeof width !== 'number' || typeof height !== 'number' || typeof x !== 'number' || typeof y !== 'number'
-      || ![width, height, x, y].every(Number.isFinite) || width <= 0 || height <= 0) return undefined
+    if (
+      typeof width !== 'number' ||
+      typeof height !== 'number' ||
+      typeof x !== 'number' ||
+      typeof y !== 'number' ||
+      ![width, height, x, y].every(Number.isFinite) ||
+      width <= 0 ||
+      height <= 0
+    )
+      return undefined
     return { width, height, x, y }
   } catch (_storageUnavailable) {
     return undefined
@@ -109,25 +118,37 @@ export function usePanelGeometry(options: GeometryOptions): PanelGeometry {
   const [bounds, setBounds] = useState<Size>()
   const [preferred, setPreferred] = useState<Box | undefined>(() => load(persistenceKey))
   const drag = useRef<Drag | undefined>(undefined)
-  const visual = bounds === undefined ? undefined : place(preferred ?? {
-    ...initialSize,
-    x: Math.max(0, bounds.width - initialSize.width - 16),
-    y: Math.max(0, bounds.height - initialSize.height - 16),
-  }, bounds, layout)
+  const visual =
+    bounds === undefined
+      ? undefined
+      : place(
+        preferred ?? {
+          ...initialSize,
+          x: Math.max(0, bounds.width - initialSize.width - 16),
+          y: Math.max(0, bounds.height - initialSize.height - 16),
+        },
+        bounds,
+        layout,
+      )
 
   useLayoutEffect(() => {
     if (surface === null) return
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = surface
-      setBounds(previous => previous?.width === width && previous.height === height ? previous : { width, height })
+      setBounds(previous => (previous?.width === width && previous.height === height ? previous : { width, height }))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(surface)
-    return () => { observer.disconnect(); drag.current = undefined }
+    return () => {
+      observer.disconnect()
+      drag.current = undefined
+    }
   }, [surface])
 
-  const measureRef = useCallback((element: HTMLDivElement | null) => { setSurface(element) }, [])
+  const measureRef = useCallback((element: HTMLDivElement | null) => {
+    setSurface(element)
+  }, [])
 
   function gesture(direction: Direction) {
     return {
@@ -136,7 +157,13 @@ export function usePanelGeometry(options: GeometryOptions): PanelGeometry {
         event.preventDefault()
         event.currentTarget.focus()
         event.currentTarget.setPointerCapture(event.pointerId)
-        drag.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, direction, start: visual }
+        drag.current = {
+          pointerId: event.pointerId,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          direction,
+          start: visual,
+        }
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         const current = drag.current
@@ -155,7 +182,9 @@ export function usePanelGeometry(options: GeometryOptions): PanelGeometry {
         setPreferred(next)
         save(persistenceKey, next)
       },
-      onLostPointerCapture() { drag.current = undefined },
+      onLostPointerCapture() {
+        drag.current = undefined
+      },
       onKeyDown(event: KeyboardEvent<HTMLElement>) {
         if (visual === undefined || bounds === undefined) return
         const dx = (event.key === 'ArrowRight' ? step : 0) - (event.key === 'ArrowLeft' ? step : 0)

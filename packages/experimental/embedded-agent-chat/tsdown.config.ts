@@ -6,11 +6,13 @@ export default clientBundle(import.meta.dirname, ['lib/types/index.js', 'lib/typ
     deps: {
       neverBundle: /^(?:react(?:-dom)?|@deepseek-ai\/(?:cordis|dsh-client-store))(?:\/|$)/,
     },
-    plugins: [{
-      name: 'embedded-agent-chat-stylesheet',
-      resolveId(source) {
-        if (source === './chat.module.css') return { id: '../src/client/chat.module.css', external: true }
+    plugins: [
+      {
+        name: 'embedded-agent-chat-stylesheet',
+        resolveId(source) {
+          if (source === './chat.module.css') return { id: '../src/client/chat.module.css', external: true }
+        },
       },
-    }],
+    ],
   },
 })

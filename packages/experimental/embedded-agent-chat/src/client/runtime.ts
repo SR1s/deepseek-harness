@@ -59,38 +59,48 @@ export function install(ctx: Context): InstalledAgentChat {
   }
   ctx.effect(() => {
     Object.defineProperty(ctx, localInstallation, { value: installation, configurable: true })
-    return () => { Reflect.deleteProperty(ctx, localInstallation) }
+    return () => {
+      Reflect.deleteProperty(ctx, localInstallation)
+    }
   }, 'embedded-agent-chat installation')
   owner.provide('embeddedAgentChatRuntime', installation)
 
   owner.inject([...dependencies], (scope) => {
-    scope.slots.inject('conversation.session', () => scope.slots.inject('shell.overlay', function* () {
-      let disposeOutlet: (() => void) | undefined
-      const reconcile = (): void => {
-        if (disposeOutlet !== undefined || scope.slots.spec('embeddedAgentChat.conversation') !== undefined) return
-        const dispose = scope.effect(function* () {
-          const outlet = conversationOutlet()
-          yield* registerOutlet(scope, outlet.displayed)
-          const lifetime = new AbortController()
-          const workspace = scope.uiWorkspace
-          source.set({
-            signal: lifetime.signal,
-            sessions: scope.sessions,
-            openSession: (id) => { workspace.openSession(id) },
-            mountConversation: outlet.mount,
-          })
-          yield () => {
-            lifetime.abort()
-            source.set(undefined)
+    scope.slots.inject('conversation.session', () =>
+      scope.slots.inject('shell.overlay', function* () {
+        let disposeOutlet: (() => void) | undefined
+        const reconcile = (): void => {
+          if (disposeOutlet !== undefined || scope.slots.spec('embeddedAgentChat.conversation') !== undefined) return
+          const dispose = scope.effect(function* () {
+            const outlet = conversationOutlet()
+            yield* registerOutlet(scope, outlet.displayed)
+            const lifetime = new AbortController()
+            const workspace = scope.uiWorkspace
+            source.set({
+              signal: lifetime.signal,
+              sessions: scope.sessions,
+              openSession: (id) => {
+                workspace.openSession(id)
+              },
+              mountConversation: outlet.mount,
+            })
+            yield () => {
+              lifetime.abort()
+              source.set(undefined)
+            }
+          }, 'embedded-agent-chat renderer outlet')
+          disposeOutlet = () => {
+            void dispose()
           }
-        }, 'embedded-agent-chat renderer outlet')
-        disposeOutlet = () => { void dispose() }
-      }
+        }
 
-      yield scope.slots.subscribe('embeddedAgentChat.conversation', reconcile)
-      reconcile()
-      yield () => { disposeOutlet?.() }
-    }))
+        yield scope.slots.subscribe('embeddedAgentChat.conversation', reconcile)
+        reconcile()
+        yield () => {
+          disposeOutlet?.()
+        }
+      }),
+    )
   })
   return installation
 }

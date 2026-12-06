@@ -1,5 +1,9 @@
 /** Session reference and submission lifetime for one committed target. */
-import type { SessionBinding, SessionReference, SessionRetainOptions } from '@deepseek-ai/dsh-api-session-controller/client'
+import type {
+  SessionBinding,
+  SessionReference,
+  SessionRetainOptions,
+} from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ChatRuntime } from './runtime.ts'
@@ -26,8 +30,12 @@ function waitForReady(ready: Promise<Connection>, signal: AbortSignal): Promise<
       signal.removeEventListener('abort', cancel)
       resolve(result)
     }
-    const cancel = () => { finish('cancelled') }
-    const timer = setTimeout(() => { finish('timeout') }, timeout)
+    const cancel = () => {
+      finish('cancelled')
+    }
+    const timer = setTimeout(() => {
+      finish('timeout')
+    }, timeout)
     signal.addEventListener('abort', cancel, { once: true })
     void ready.then(finish)
   })
@@ -52,7 +60,10 @@ export class ChatSession {
   private ready?: Promise<Connection>
   private unmountConversation?: () => void
 
-  constructor(readonly runtime: ChatRuntime, readonly id: SessionId) {
+  constructor(
+    readonly runtime: ChatRuntime,
+    readonly id: SessionId,
+  ) {
     runtime.signal.addEventListener('abort', this.dispose, { once: true })
   }
 
@@ -64,7 +75,9 @@ export class ChatSession {
     if (this.ready !== undefined) return this.ready
     if (this.lifetime.signal.aborted || this.runtime.signal.aborted) return Promise.resolve({ kind: 'idle' })
     const options: SessionRetainOptions = {
-      source: 'embeddedAgentChat', signal: this.lifetime.signal, facets: { conversation: true },
+      source: 'embeddedAgentChat',
+      signal: this.lifetime.signal,
+      facets: { conversation: true },
     }
     const opening = Promise.withResolvers<Connection>()
     this.ready = opening.promise
@@ -89,9 +102,10 @@ export class ChatSession {
       const binding = await reference.ready
       if (retired()) return { kind: 'idle' }
       const snapshot = binding.session.getSnapshot()
-      state = snapshot.openState === 'open' && !snapshot.removed
-        ? { kind: 'ready', reference, binding }
-        : { kind: 'error', error: snapshot.openError }
+      state =
+        snapshot.openState === 'open' && !snapshot.removed
+          ? { kind: 'ready', reference, binding }
+          : { kind: 'error', error: snapshot.openError }
     } catch (error) {
       if (retired()) return { kind: 'idle' }
       state = { kind: 'error', error }
@@ -150,9 +164,11 @@ export class ChatSession {
     const { text, delivery = 'queue', signal } = input
     const fail = (code: Failure['code'], error?: unknown): Failure =>
       error === undefined ? { ok: false, code, sessionId: this.id } : { ok: false, code, sessionId: this.id, error }
-    const pending = AbortSignal.any(signal === undefined
-      ? [this.lifetime.signal, this.runtime.signal]
-      : [this.lifetime.signal, this.runtime.signal, signal])
+    const pending = AbortSignal.any(
+      signal === undefined
+        ? [this.lifetime.signal, this.runtime.signal]
+        : [this.lifetime.signal, this.runtime.signal, signal],
+    )
     const cancelled = () => pending.aborted
     if (cancelled()) return fail('cancelled')
     if (text.trim() === '') return fail('invalid-message')
