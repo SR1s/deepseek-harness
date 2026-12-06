@@ -1,0 +1,273 @@
+/* Embedded Agent Chat Window and Dock surfaces using semantic DSH theme tokens. */
+
+.window {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-panel);
+  font: inherit;
+}
+
+.dockRoot {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 8px 12px;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+}
+
+.dockPanel {
+  position: absolute;
+  inset-block-end: calc(100% + 4px);
+  inset-inline-end: 12px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-inline-size: calc(100% - 24px);
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-panel);
+}
+
+.dockLauncher {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-panel);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dockLauncher:focus-visible,
+.actionButton:focus-visible,
+.retryButton:focus-visible,
+.dragHandle:focus-visible,
+.resizeHandle:focus-visible {
+  outline: 2px solid var(--dsw-alias-label-primary);
+  outline-offset: 2px;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 6px 10px 6px 12px;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.headerDraggable {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.headerActions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.actionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+
+.portalHost {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.statePanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.statusMessage {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.retryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 32px;
+  padding: 6px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.resizeHandle {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.resizeN {
+  inset-block-start: 0;
+  inset-inline: 10px;
+  block-size: 6px;
+  cursor: ns-resize;
+}
+
+.resizeS {
+  inset-block-end: 0;
+  inset-inline: 10px;
+  block-size: 6px;
+  cursor: ns-resize;
+}
+
+.resizeE {
+  inset-inline-end: 0;
+  inset-block: 10px;
+  inline-size: 6px;
+  cursor: ew-resize;
+}
+
+.resizeW {
+  inset-inline-start: 0;
+  inset-block: 10px;
+  inline-size: 6px;
+  cursor: ew-resize;
+}
+
+.resizeNe {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  cursor: nesw-resize;
+}
+
+.resizeNw {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  cursor: nwse-resize;
+}
+
+.resizeSe {
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  cursor: nwse-resize;
+}
+
+.resizeSw {
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  cursor: nesw-resize;
+}
+
+.interacting {
+  user-select: none;
+}
+
+@media (hover: hover) {
+  .dockLauncher:hover {
+    background: var(--dsw-alias-bg-layer-3);
+  }
+
+  .actionButton:hover {
+    background: var(--dsw-alias-bg-layer-3);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .retryButton:hover {
+    background: var(--dsw-alias-bg-layer-3);
+  }
+}
