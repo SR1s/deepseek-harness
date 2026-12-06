@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/embedded-agent-chat/README.md
+/:
+  en: 40bc6a25d99f28a8
+  zh: 27b972078772ce70
+/deepseek-ai-dsh-embedded-agent-chat:
+  en: d25d62485402f09a
+  zh: b3da0be51b41254b
+/deepseek-ai-dsh-embedded-agent-chat/summary:
+  en: faf8b73019a8c942
+  zh: 47b36e076a1ffab4
+/deepseek-ai-dsh-embedded-agent-chat/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: ce40cab8e7534137
+/deepseek-ai-dsh-embedded-agent-chat/use-this-package:
+  en: fe5685588d4ca1d1
+  zh: 43ae7f031d0c5dd1
+/deepseek-ai-dsh-embedded-agent-chat/understand-the-implementation:
+  en: 24ca5c8f2af624aa
+  zh: ba226a0b6d2f8a7d
+/deepseek-ai-dsh-embedded-agent-chat/further-exploration:
+  en: d0fbfa31e1b500f7
+  zh: 59b450ee62087815
+/deepseek-ai-dsh-embedded-agent-chat/model-experience:
+  en: 566735aeffb7e9a6
+  zh: 78bfd62db8d35710
+/deepseek-ai-dsh-embedded-agent-chat/model-experience/kv-cache-effect:
+  en: 258d6659c6cb3789
+  zh: a6517f274c596a7a
+/deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work:
+  en: 8f50f9e9bd3383cf
+  zh: ce5e277ad5cbf214
+/deepseek-ai-dsh-embedded-agent-chat/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea
