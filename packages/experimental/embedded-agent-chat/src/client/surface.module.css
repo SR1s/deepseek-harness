@@ -1,0 +1,75 @@
+.windowAnchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dock {
+  position: relative;
+  flex: none;
+  margin-block-start: auto;
+  z-index: 2;
+}
+
+.entry,
+.frame {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  border-radius: 10px;
+}
+
+.entry {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.frame {
+  box-shadow: var(--dsw-elevation-prominent);
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  pointer-events: auto;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.content > * { flex: 1; min-width: 0; }
+
+.move { touch-action: none; cursor: move; }
+.resize { position: absolute; border: 0; padding: 0; background: transparent; touch-action: none; }
+.resize[data-edge="n"] { inset: 0 12px auto; height: 6px; cursor: n-resize; }
+.resize[data-edge="s"] { inset: auto 12px 0; height: 6px; cursor: s-resize; }
+.resize[data-edge="e"] { inset: 12px 0 12px auto; width: 6px; cursor: e-resize; }
+.resize[data-edge="w"] { inset: 12px auto 12px 0; width: 6px; cursor: w-resize; }
+.resize[data-edge="nw"] { inset: 0 auto auto 0; width: 12px; height: 12px; cursor: nw-resize; }
+.resize[data-edge="ne"] { inset: 0 0 auto auto; width: 12px; height: 12px; cursor: ne-resize; }
+.resize[data-edge="sw"] { inset: auto auto 0 0; width: 12px; height: 12px; cursor: sw-resize; }
+.resize[data-edge="se"] { inset: auto 0 0 auto; width: 12px; height: 12px; cursor: se-resize; }
