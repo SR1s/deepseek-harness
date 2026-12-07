@@ -9,7 +9,7 @@ import {
   AgentChatWindow,
   type AgentChatController,
 } from '../src/client/index.ts'
-import { en, resolveLabels } from '../src/client/core/locales.ts'
+import { en, mergeLabels } from '../src/client/core/locales.ts'
 import {
   arrowKeyDelta,
   clampDockSize,
@@ -373,7 +373,7 @@ describe('AgentChatWindow & AgentChatDock Presentation & Interactions', () => {
       }
 
       // Also cover ResizeObserver unavailable & detached element fallback & empty label overrides.
-      expect(resolveLabels('en', {})).toEqual(en)
+      expect(mergeLabels(en, {})).toEqual(en)
       Object.defineProperty(win, 'offsetParent', { value: null, configurable: true })
       Object.defineProperty(win, 'parentElement', { value: null, configurable: true })
       act(() => { roCallback?.() })

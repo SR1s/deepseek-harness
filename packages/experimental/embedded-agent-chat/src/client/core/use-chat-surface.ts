@@ -9,9 +9,9 @@ import {
   type Ref,
 } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { useRuntimeLanguage, useRuntimeState } from '../runtime/AgentChatProvider.tsx'
+import { useRuntimeLabels, useRuntimeState } from '../runtime/AgentChatProvider.tsx'
 import { ChatSessionOwner, DEFAULT_READY_TIMEOUT_MS, type ChatBodyStatus } from './chat-session.ts'
-import { resolveLabels } from './locales.ts'
+import { mergeLabels } from './locales.ts'
 import type { AgentChatController, AgentChatLabels } from './types.ts'
 
 /** View state and callbacks exposed to {@link AgentChatWindow} and {@link AgentChatDock}. */
@@ -41,10 +41,10 @@ export function useChatSurface(params: {
 }): ChatSurfaceBinding {
   const runtimeState = useRuntimeState()
   const generation = runtimeState.status === 'available' ? runtimeState.generation : null
-  const language = useRuntimeLanguage(generation)
+  const baseLabels = useRuntimeLabels(generation)
   const resolvedLabels = useMemo(
-    () => resolveLabels(language, params.labels),
-    [language, params.labels],
+    () => mergeLabels(baseLabels, params.labels),
+    [baseLabels, params.labels],
   )
 
   const ownerRef = useRef<ChatSessionOwner | null>(null)

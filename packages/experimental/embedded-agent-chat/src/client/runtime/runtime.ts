@@ -2,10 +2,13 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import { createSnapshotStore, shallowEqual, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { de, en, es, fr, ja, LOCALE_NAMESPACE, pt, ru, translateLabels, zh } from '../core/locales.ts'
+import type { AgentChatLabels } from '../core/types.ts'
 import { CONVERSATION_SLOT, EmbeddedConversationBody, EmbeddedConversationPortals, type PortalOccurrence } from './portals.tsx'
 
 const SERVICE_KEY = 'embeddedAgentChatRuntime'
@@ -28,46 +31,19 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** Minimal observable value cell with stable subscribe/getSnapshot methods. */
-export class ObservableCell<T> {
-  private readonly listeners = new Set<() => void>()
-
-  constructor(private current: T) {}
-
-  /** Read the latest published value. */
-  readonly getSnapshot = (): T => this.current
-
-  /** Subscribe to value updates and return an unsubscribe callback. */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
-
-  /**
-   * Replace the current value and notify subscribers when it changes under `Object.is`.
-   * @param next - Next value to publish.
-   */
-  set(next: T): void {
-    if (Object.is(this.current, next)) return
-    this.current = next
-    for (const listener of [...this.listeners]) listener()
-  }
-}
-
 /** Active capability instance for one live Cordis dependency generation. */
 export class RuntimeGeneration {
   private readonly controller = new AbortController()
   /** Aborts synchronously when this dependency generation ends or is replaced. */
   readonly signal: AbortSignal = this.controller.signal
   /** Active visible occurrences rendered through the official `shell.overlay` slot. */
-  readonly portals = new ObservableCell<readonly PortalOccurrence[]>(EMPTY_PORTALS)
+  readonly portals = createSnapshotStore<readonly PortalOccurrence[]>(EMPTY_PORTALS)
+  /** Active localized labels translated through `ctx.locale`, falling back to English when absent. */
+  readonly labels = createSnapshotStore<AgentChatLabels>(en)
 
   constructor(
     readonly sessions: ISessions,
     readonly openSession: (sessionId: SessionReference['sessionId']) => void,
-    readonly language: ObservableCell<string | undefined>,
   ) {}
 
   /**
@@ -101,11 +77,16 @@ export type RuntimeState =
 
 const UNAVAILABLE_STATE: RuntimeState = { status: 'unavailable' }
 
-class InternalRuntime extends ObservableCell<RuntimeState> implements AgentChatRuntime {
+class InternalRuntime implements AgentChatRuntime, ObservableSnapshot<RuntimeState> {
   declare readonly [runtimeBrand]: true
+  private readonly state = createSnapshotStore<RuntimeState>(UNAVAILABLE_STATE)
+  readonly getSnapshot = (): RuntimeState => this.state.getSnapshot()
+  readonly subscribe = (listener: () => void): (() => void) => this.state.subscribe(listener)
 
-  constructor(private readonly ownerContext: Context) {
-    super(UNAVAILABLE_STATE)
+  constructor(private readonly ownerContext: Context) {}
+
+  set(next: RuntimeState): void {
+    this.state.set(next)
   }
 
   /**
@@ -125,18 +106,8 @@ class InternalRuntime extends ObservableCell<RuntimeState> implements AgentChatR
  * @param runtime - Installed Runtime handle.
  * @returns Observable publishing `unavailable` or `available` with the live generation.
  */
-export function observeRuntime(runtime: AgentChatRuntime): ObservableCell<RuntimeState> {
+export function observeRuntime(runtime: AgentChatRuntime): ObservableSnapshot<RuntimeState> {
   return runtime as InternalRuntime
-}
-
-function readLocaleLanguage(ctx: Context): string | undefined {
-  const locale = ctx.get('locale') as { getSnapshot?: () => { language?: string } } | undefined
-  const fromService = locale?.getSnapshot?.().language
-  if (typeof fromService === 'string' && fromService !== '') return fromService
-  if (typeof document !== 'undefined' && document.documentElement.lang !== '') {
-    return document.documentElement.lang
-  }
-  return undefined
 }
 
 /**
@@ -154,7 +125,6 @@ export function install(ctx: Context): AgentChatRuntime {
   if (inherited?.matchesScope(ctx)) return inherited
 
   const runtime = new InternalRuntime(ctx)
-  const language = new ObservableCell<string | undefined>(readLocaleLanguage(ctx))
 
   ctx.effect(() => {
     Object.defineProperty(ctx, OWN_RUNTIME, { value: runtime, configurable: true })
@@ -168,16 +138,6 @@ export function install(ctx: Context): AgentChatRuntime {
 
   const owner = inherited === undefined ? ctx : ctx.isolate(SERVICE_KEY)
   owner.reflect.provide(SERVICE_KEY, runtime)
-
-  // Observe optional locale service without blocking Runtime availability when absent.
-  owner.inject(['locale'], (localeScope) => {
-    const updateLanguage = (): void => {
-      language.set(readLocaleLanguage(localeScope))
-    }
-    updateLanguage()
-    const unsubscribe = localeScope.locale.subscribe(updateLanguage)
-    localeScope.effect(() => unsubscribe, 'embedded-agent-chat: locale observer')
-  })
 
   owner.inject([...REQUIRED_SERVICES], function embeddedAgentChatCapabilities(scoped) {
     const slots = scoped.slots
@@ -193,7 +153,6 @@ export function install(ctx: Context): AgentChatRuntime {
             (sessionId) => {
               scoped.uiWorkspace.openSession(sessionId)
             },
-            language,
           )
           const disposeOverlay = slots.register({
             name: 'shell.overlay',
@@ -209,8 +168,40 @@ export function install(ctx: Context): AgentChatRuntime {
             generation.dispose()
             throw error
           }
+          // Register dictionaries and bind the optional locale service without blocking Runtime availability.
+          let disposeLocaleBinding: (() => void) | undefined
+          const localeFork = scoped.inject(['locale'], (localeScope) => {
+            const t = localeScope.locale.bind(LOCALE_NAMESPACE)
+            const syncLabels = (): void => {
+              const next = translateLabels(t)
+              if (!shallowEqual(generation.labels.getSnapshot(), next)) {
+                generation.labels.set(next)
+              }
+            }
+            localeScope.effect(() => {
+              const disposeDicts = localeScope.locale.register(LOCALE_NAMESPACE, { zh, en, ja, es, fr, de, ru, pt })
+              const unsubscribeLocale = localeScope.locale.subscribe(syncLabels)
+              syncLabels()
+              const teardown = (): void => {
+                unsubscribeLocale()
+                disposeDicts()
+              }
+              disposeLocaleBinding = teardown
+              return () => {
+                if (disposeLocaleBinding === teardown) {
+                  disposeLocaleBinding = undefined
+                  teardown()
+                  generation.labels.set(en)
+                }
+              }
+            }, 'embedded-agent-chat: locale binding')
+          })
           runtime.set({ status: 'available', generation })
           return () => {
+            const teardownLocale = disposeLocaleBinding
+            disposeLocaleBinding = undefined
+            teardownLocale?.()
+            void localeFork.dispose()
             generation.dispose()
             runtime.set(UNAVAILABLE_STATE)
             disposeBody()

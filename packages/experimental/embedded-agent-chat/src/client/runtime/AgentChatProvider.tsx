@@ -1,5 +1,7 @@
 /** React Context provider that distributes an already-installed Embedded Agent Chat Runtime. */
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { en } from '../core/locales.ts'
+import type { AgentChatLabels } from '../core/types.ts'
 import {
   observeRuntime,
   type AgentChatRuntime,
@@ -8,9 +10,7 @@ import {
 } from './runtime.ts'
 
 const UNAVAILABLE: RuntimeState = { status: 'unavailable' }
-const noopSubscribe = (): (() => void) => () => {}
-const getUnavailable = (): RuntimeState => UNAVAILABLE
-const getUndefined = (): string | undefined => undefined
+const noop = (): void => {}
 
 const RuntimeContext = createContext<AgentChatRuntime | null>(null)
 
@@ -39,22 +39,31 @@ export function AgentChatProvider({ runtime = null, children }: AgentChatProvide
 export function useRuntimeState(): RuntimeState {
   const runtime = useContext(RuntimeContext)
   const source = runtime === null ? null : observeRuntime(runtime)
-  return useSyncExternalStore(
-    source === null ? noopSubscribe : source.subscribe,
-    source === null ? getUnavailable : source.getSnapshot,
-    source === null ? getUnavailable : source.getSnapshot,
+  const subscribe = useCallback(
+    (listener: () => void) => source?.subscribe(listener) ?? noop,
+    [source],
   )
+  const getSnapshot = useCallback(
+    () => source?.getSnapshot() ?? UNAVAILABLE,
+    [source],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 /**
- * Subscribe to the active locale language published by the current generation, if any.
+ * Subscribe to the active localized labels published by the current generation.
  * @param generation - Active generation, or null when unavailable.
- * @returns BCP-47 language tag when available.
+ * @returns Complete localized labels for the active locale, or English fallback when unavailable.
  */
-export function useRuntimeLanguage(generation: RuntimeGeneration | null): string | undefined {
-  return useSyncExternalStore(
-    generation === null ? noopSubscribe : generation.language.subscribe,
-    generation === null ? getUndefined : generation.language.getSnapshot,
-    generation === null ? getUndefined : generation.language.getSnapshot,
+export function useRuntimeLabels(generation: RuntimeGeneration | null): AgentChatLabels {
+  const labels = generation?.labels ?? null
+  const subscribe = useCallback(
+    (listener: () => void) => labels?.subscribe(listener) ?? noop,
+    [labels],
   )
+  const getSnapshot = useCallback(
+    () => labels?.getSnapshot() ?? en,
+    [labels],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

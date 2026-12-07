@@ -12,6 +12,8 @@ import type {
   SessionSnapshot,
 } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
+import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { apply as applyRenderer, type SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsRenderSlots, PropsRuntime, SlotScopeAdapter, StandardSourceBinding } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
@@ -22,9 +24,9 @@ import {
   install,
   type AgentChatController,
 } from '../src/client/index.ts'
-import { en, zh } from '../src/client/core/locales.ts'
+import { en, ja, zh } from '../src/client/core/locales.ts'
 import { CONVERSATION_SLOT } from '../src/client/runtime/portals.tsx'
-import { ObservableCell, observeRuntime } from '../src/client/runtime/runtime.ts'
+import { observeRuntime } from '../src/client/runtime/runtime.ts'
 import { apply as hostApply } from '../src/index.ts'
 
 afterEach(() => {
@@ -67,24 +69,24 @@ interface FakeSessionHarness {
 }
 
 function createFakeSessions(): FakeSessionHarness {
-  const retainInfoSources = new Map<string, ObservableCell<SessionRetainInfo>>()
+  const retainInfoSources = new Map<string, SnapshotStore<SessionRetainInfo>>()
   const externalRetains = new Map<string, SessionRetainInfo['retainedBy']>()
-  const sessionSources = new Map<string, ObservableCell<SessionSnapshot>>()
+  const sessionSources = new Map<string, SnapshotStore<SessionSnapshot>>()
   const localCounts = new Map<string, number>()
 
-  const getSessionSource = (sessionId: SessionId): ObservableCell<SessionSnapshot> => {
+  const getSessionSource = (sessionId: SessionId): SnapshotStore<SessionSnapshot> => {
     let cell = sessionSources.get(sessionId)
     if (cell === undefined) {
-      cell = new ObservableCell(makeSessionSnapshot(sessionId))
+      cell = createSnapshotStore(makeSessionSnapshot(sessionId))
       sessionSources.set(sessionId, cell)
     }
     return cell
   }
 
-  const getRetainSource = (sessionId: SessionId): ObservableCell<SessionRetainInfo> => {
+  const getRetainSource = (sessionId: SessionId): SnapshotStore<SessionRetainInfo> => {
     let cell = retainInfoSources.get(sessionId)
     if (cell === undefined) {
-      cell = new ObservableCell<SessionRetainInfo>({ referenceCount: 0, retainedBy: {} })
+      cell = createSnapshotStore<SessionRetainInfo>({ referenceCount: 0, retainedBy: {} })
       retainInfoSources.set(sessionId, cell)
     }
     return cell
@@ -119,8 +121,8 @@ function createFakeSessions(): FakeSessionHarness {
       ctx: {},
       session: {
         sessionId: id,
-        getSnapshot: snapCell.getSnapshot,
-        subscribe: snapCell.subscribe,
+        getSnapshot: () => snapCell.getSnapshot(),
+        subscribe: (listener: () => void) => snapCell.subscribe(listener),
         beginSubmission: vi.fn(() => ({ requestId: 'req-1' as never, abandon: vi.fn() })),
         prompt: vi.fn(() => Promise.resolve({ ok: true as const, value: { accepted: true as const } })),
       },
@@ -170,8 +172,8 @@ interface RendererHarness {
   readonly slots: SlotRegistry
   readonly fakeSessions: FakeSessionHarness
   readonly openSessionSpy: ReturnType<typeof vi.fn>
-  readonly panelInfo: ObservableCell<{ activePanelId: string | null }>
-  readonly localeCell: ObservableCell<{ language: string }>
+  readonly panelInfo: SnapshotStore<{ activePanelId: string | null }>
+  readonly locale: LocaleRuntime
   readonly replaceSessions: (next: ISessions) => Promise<void>
   readonly mountShell: () => () => void
   readonly mountConversationFactory: (options?: { omitFactory?: boolean }) => () => void
@@ -185,16 +187,18 @@ function createOfficialRendererHarness(): RendererHarness {
 
   const fakeSessions = createFakeSessions()
   const openSessionSpy = vi.fn()
-  const panelInfo = new ObservableCell<{ activePanelId: string | null }>({ activePanelId: 'business-panel' })
-  const localeCell = new ObservableCell<{ language: string }>({ language: 'en' })
+  const panelInfo = createSnapshotStore<{ activePanelId: string | null }>({ activePanelId: 'business-panel' })
+  const locale = new LocaleRuntime(ctx)
+  locale.addLanguage({ id: 'ja', label: '日本語', fallback: 'en' })
+  locale.setLocale('en')
 
   const bindingCache = new WeakMap<SessionReference, StandardSourceBinding>()
   const sessionAdapter: SlotScopeAdapter = {
-    current: new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
+    current: createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
     bindingSource: (target: unknown) => {
       const ref = target as SessionReference | undefined
       if (ref === undefined) {
-        return new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} })
+        return createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} })
       }
       let binding = bindingCache.get(ref)
       if (binding === undefined) {
@@ -207,16 +211,12 @@ function createOfficialRendererHarness(): RendererHarness {
         } as StandardSourceBinding
         bindingCache.set(ref, binding)
       }
-      return new ObservableCell(binding)
+      return createSnapshotStore(binding)
     },
     renderArea: (binding, props) => (binding.key === undefined ? (props.empty?.() ?? null) : props.children),
   }
 
-  slots.installLocale({
-    bind: () => (key: string) => key,
-    getSnapshot: () => ({ language: localeCell.getSnapshot().language, revision: 1 }),
-    subscribe: localeCell.subscribe,
-  })
+  slots.installLocale(locale)
   slots.provideRoot({
     hooks: { panelInfo },
     keyedHooks: {
@@ -228,10 +228,7 @@ function createOfficialRendererHarness(): RendererHarness {
   let disposeSessions = ctx.reflect.provide('sessions', fakeSessions.sessions)
   ctx.reflect.provide('uiSession', {})
   ctx.reflect.provide('uiWorkspace', { openSession: openSessionSpy })
-  ctx.reflect.provide('locale', {
-    getSnapshot: localeCell.getSnapshot,
-    subscribe: localeCell.subscribe,
-  })
+  ctx.reflect.provide('locale', locale)
   const replaceSessions = async (next: ISessions): Promise<void> => {
     const prev = disposeSessions
     await prev()
@@ -329,7 +326,7 @@ function createOfficialRendererHarness(): RendererHarness {
     fakeSessions,
     openSessionSpy,
     panelInfo,
-    localeCell,
+    locale,
     replaceSessions,
     mountShell,
     mountConversationFactory,
@@ -577,12 +574,26 @@ describe('Embedded Agent Chat Runtime & Official Renderer Bridge', () => {
     })
     expect(screen.getByRole('alert').textContent).toBe(en.unavailable)
 
-    // Locale updates from en -> zh reactively update labels through the portal too.
+    // Locale switches (en -> zh -> ja) reactively update labels through ctx.locale.bind/register.
     await act(async () => {
-      harness.localeCell.set({ language: 'zh-CN' })
+      harness.locale.setLocale('zh')
       await flushCordis()
     })
     expect(screen.getByRole('alert').textContent).toBe(zh.unavailable)
+
+    await act(async () => {
+      harness.locale.setLocale('ja')
+      await flushCordis()
+    })
+    expect(screen.getByRole('alert').textContent).toBe(ja.unavailable)
+
+    // Unrelated dictionary revisions leave the resolved labels reference untouched.
+    const state = observeRuntime(runtime).getSnapshot()
+    expect(state.status).toBe('available')
+    const beforeUnrelatedRevision = state.status === 'available' ? state.generation.labels.getSnapshot() : null
+    const disposeUnrelated = harness.locale.register('common', 'en', { cancel: 'Cancel' })
+    expect(state.status === 'available' ? state.generation.labels.getSnapshot() : null).toBe(beforeUnrelatedRevision)
+    disposeUnrelated()
 
     view.unmount()
     await harness.ctx.fiber.dispose()
@@ -609,15 +620,15 @@ describe('Embedded Agent Chat Runtime & Official Renderer Bridge', () => {
     await harness.ctx.fiber.dispose()
   })
 
-  it('falls back to document.documentElement.lang when locale service is absent', async () => {
+  it('falls back to English labels when locale service is absent and binds live when locale mounts/unmounts', async () => {
     document.documentElement.lang = 'zh-CN'
     const ctx = new Context()
     applyRenderer(ctx)
     const slots = ctx.slots
     const fakeSessions = createFakeSessions()
     const sessionAdapter: SlotScopeAdapter = {
-      current: new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
-      bindingSource: () => new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
+      current: createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
+      bindingSource: () => createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
       renderArea: (_b, props) => props.children,
     }
     slots.installScope('session', sessionAdapter)
@@ -638,7 +649,17 @@ describe('Embedded Agent Chat Runtime & Official Renderer Bridge', () => {
     const state = observeRuntime(runtime).getSnapshot()
     expect(state.status).toBe('available')
     if (state.status === 'available') {
-      expect(state.generation.language.getSnapshot()).toBe('zh-CN')
+      expect(state.generation.labels.getSnapshot()).toEqual(en)
+
+      const locale = new LocaleRuntime(ctx)
+      locale.setLocale('zh')
+      const disposeLocale = ctx.reflect.provide('locale', locale)
+      await flushCordis()
+      expect(state.generation.labels.getSnapshot()).toEqual(zh)
+
+      await disposeLocale()
+      await flushCordis()
+      expect(state.generation.labels.getSnapshot()).toEqual(en)
     }
     await ctx.fiber.dispose()
   })

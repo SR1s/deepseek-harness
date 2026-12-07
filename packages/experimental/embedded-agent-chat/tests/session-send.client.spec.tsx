@@ -13,6 +13,7 @@ import type {
 } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RemoteFailure, RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
+import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { apply as applyRenderer } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsRenderSlots, SlotScopeAdapter, StandardSourceBinding } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
@@ -24,7 +25,7 @@ import {
 } from '../src/client/index.ts'
 import { en } from '../src/client/core/locales.ts'
 import { ChatSessionOwner } from '../src/client/core/chat-session.ts'
-import { ObservableCell, RuntimeGeneration } from '../src/client/runtime/runtime.ts'
+import { RuntimeGeneration } from '../src/client/runtime/runtime.ts'
 
 afterEach(() => {
   cleanup()
@@ -77,7 +78,7 @@ interface ControlledReference {
   readonly sessionId: SessionId
   readonly reference: SessionReference
   readonly readyDeferred: Deferred<SessionBinding>
-  readonly snapCell: ObservableCell<SessionSnapshot>
+  readonly snapCell: SnapshotStore<SessionSnapshot>
   readonly beginSubmissionSpy: ReturnType<typeof vi.fn>
   readonly abandonSpy: ReturnType<typeof vi.fn>
   readonly promptSpy: ReturnType<typeof vi.fn>
@@ -104,7 +105,7 @@ function createControlledSessions(options?: {
   const retainSpy = vi.fn((target: SessionId): SessionReference => {
     if (throwOnRetain !== null) throw throwOnRetain
     const readyDeferred = createDeferred<SessionBinding>()
-    const snapCell = new ObservableCell(makeSnapshot(target))
+    const snapCell = createSnapshotStore(makeSnapshot(target))
     const abandonSpy = vi.fn()
     const reqId = `req-${created.length + 1}`
     const beginSubmissionSpy = vi.fn((_input: BeginSubmissionInput) => ({
@@ -121,8 +122,8 @@ function createControlledSessions(options?: {
       ctx: {},
       session: {
         sessionId: target,
-        getSnapshot: snapCell.getSnapshot,
-        subscribe: snapCell.subscribe,
+        getSnapshot: () => snapCell.getSnapshot(),
+        subscribe: (listener: () => void) => snapCell.subscribe(listener),
         beginSubmission: beginSubmissionSpy,
         prompt: promptSpy,
       },
@@ -182,8 +183,8 @@ async function createRuntimeContext(sessions: ISessions) {
   const openSessionSpy = vi.fn()
 
   const adapter: SlotScopeAdapter = {
-    current: new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
-    bindingSource: () => new ObservableCell<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
+    current: createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
+    bindingSource: () => createSnapshotStore<StandardSourceBinding>({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
     renderArea: (_b, props) => props.children,
   }
   slots.installScope('session', adapter)
@@ -596,7 +597,7 @@ describe('Embedded Agent Chat Session Lifecycle & Send Races', () => {
 
   it('covers direct ChatSessionOwner lifecycle guards and late ready settlement races', async () => {
     const ctrlSessions = createControlledSessions({ autoReady: false })
-    const gen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn(), new ObservableCell<string | undefined>('en'))
+    const gen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn())
     const owner = new ChatSessionOwner()
     const labels = { occupied: en.occupied, unavailable: en.unavailable }
 
@@ -646,13 +647,13 @@ describe('Embedded Agent Chat Session Lifecycle & Send Races', () => {
     fourthRef.snapCell.set(makeSnapshot(sid('s-next'), { openState: 'open', running: false }))
 
     // Already-aborted generation triggers immediate abort cleanup on sync.
-    const deadGen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn(), new ObservableCell<string | undefined>('en'))
+    const deadGen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn())
     deadGen.dispose()
     owner.sync(deadGen, sid('s-next'), 1_000, labels)
     expect(owner.getSnapshot().bodyStatus).toBe('unavailable')
 
     // Calling send() when ready resolves after abort settles as cancelled.
-    const freshGen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn(), new ObservableCell<string | undefined>('en'))
+    const freshGen = new RuntimeGeneration(ctrlSessions.sessions, vi.fn())
     owner.sync(freshGen, sid('s-race'), 1_000, labels)
     const fifthRef = ctrlSessions.created[4]!
     const abortCtrl = new AbortController()

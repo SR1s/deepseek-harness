@@ -1,8 +1,9 @@
 /** Per-component Session ownership, visibility intent, portal registration, and send pipeline. */
 import type { SessionBinding, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RemoteFailure } from '@deepseek-ai/dsh-typert-protocol'
-import { ObservableCell, type RuntimeGeneration } from '../runtime/runtime.ts'
+import type { RuntimeGeneration } from '../runtime/runtime.ts'
 import type { AgentChatController, ChatSendInput, ChatSendResult } from './types.ts'
 
 /** Default maximum time in ms that `send()` waits for `reference.ready` to settle. */
@@ -114,15 +115,15 @@ function waitForReferenceReady(
 export class ChatSessionOwner {
   /** Stable identifier distinguishing this mounted chat instance's portal registrations. */
   readonly id = `embedded-chat-${++nextInstanceId}`
-  private readonly snapshotCell = new ObservableCell<ChatSurfaceSnapshot>({
+  private readonly snapshotStore = createSnapshotStore<ChatSurfaceSnapshot>({
     visible: false,
     bodyStatus: 'unavailable',
     canOpenFull: false,
   })
   /** Read the current immutable presentation snapshot. */
-  readonly getSnapshot = this.snapshotCell.getSnapshot
+  readonly getSnapshot = (): ChatSurfaceSnapshot => this.snapshotStore.getSnapshot()
   /** Subscribe to presentation snapshot changes. */
-  readonly subscribe = this.snapshotCell.subscribe
+  readonly subscribe = (listener: () => void): (() => void) => this.snapshotStore.subscribe(listener)
 
   private mounted = false
   private visible = false
@@ -569,7 +570,7 @@ export class ChatSessionOwner {
       this.generation !== null
       && !this.generation.signal.aborted
       && this.sessionId !== null
-    const prev = this.snapshotCell.getSnapshot()
+    const prev = this.snapshotStore.getSnapshot()
     if (
       prev.visible === this.visible
       && prev.bodyStatus === bodyStatus
@@ -577,7 +578,7 @@ export class ChatSessionOwner {
     ) {
       return
     }
-    this.snapshotCell.set({
+    this.snapshotStore.set({
       visible: this.visible,
       bodyStatus,
       canOpenFull,
