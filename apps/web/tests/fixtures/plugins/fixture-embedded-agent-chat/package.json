@@ -1,0 +1,14 @@
+{
+  "name": "@fixture/embedded-agent-chat",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js", "./client": "./client.js" },
+  "dsh": {
+    "client": {
+      "external": ["@deepseek-ai/dsh-client-ui-embedded-agent-chat/client"],
+      "platform": "web"
+    }
+  }
+}
