@@ -1,0 +1,5 @@
+- id: embedded-agent-chat
+  disabled: false
+- insert:
+    - id: fixture-embedded-agent-chat
+      name: '@fixture/embedded-agent-chat'

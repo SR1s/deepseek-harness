@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-embedded-agent-chat/README.md
+/:
+  en: c494845d308b63e2
+  zh: b31ba9942364f22d
+/deepseek-ai-dsh-client-ui-embedded-agent-chat:
+  en: 4e05f7e1da0f2825
+  zh: d087b723807768dc
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/summary:
+  en: 3d3d0ff85a7df70e
+  zh: 06290dce9708649c
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/table-of-contents:
+  en: df363b0766a19598
+  zh: e7d825aec6ff32bf
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/use-this-package:
+  en: 4a6cd98fe6e0b554
+  zh: dde720f1d9e14134
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/understand-the-implementation:
+  en: 5db2ee998d0585d5
+  zh: 5f4af0686e5ebedf
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/model-experience:
+  en: 215e7ba838619b7b
+  zh: 6c9df03386b97e23
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/model-experience/embedded-conversation:
+  en: 0e328bafb69d9877
+  zh: 88b4039d8e15a09b
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/model-experience/embedded-conversation/what-the-model-sees:
+  en: 5ea467e5db61e672
+  zh: 1ac2c46bfe21a185
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/model-experience/embedded-conversation/token-effect:
+  en: 8ab923728b9184fd
+  zh: 6af1d06a699d1842
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/model-experience/embedded-conversation/kv-cache-effect:
+  en: 4713f74672334fab
+  zh: 217b9d25d20633ba
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/known-limitations-and-deferred-work:
+  en: 2a1d9d9f6f5dfaa4
+  zh: 4aeee00168397475
+/deepseek-ai-dsh-client-ui-embedded-agent-chat/dev-note:
+  en: 518b0109bb2c9436
+  zh: 1ec9c78ef1b25efc

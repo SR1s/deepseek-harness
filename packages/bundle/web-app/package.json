@@ -130,6 +130,7 @@
     "@deepseek-ai/dsh-client-ui-sidebar-terminal": "workspace:*",
     "@deepseek-ai/dsh-client-ui-skill": "workspace:*",
     "@deepseek-ai/dsh-client-ui-subagent": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-embedded-agent-chat": "workspace:*",
     "@deepseek-ai/dsh-client-ui-theme": "workspace:*",
     "@deepseek-ai/dsh-client-ui-tool": "workspace:*",
     "@deepseek-ai/dsh-client-ui-trajectory": "workspace:*",
