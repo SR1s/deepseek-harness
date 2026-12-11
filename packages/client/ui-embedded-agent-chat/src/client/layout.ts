@@ -4,9 +4,12 @@ import type { AgentChatViewProps, ResizeDirection } from './types.ts'
 
 type Position = NonNullable<AgentChatViewProps['initialPosition']>
 type Size = NonNullable<AgentChatViewProps['initialSize']>
+/** Outward panel position and size in parent-relative CSS pixels. */
 export type PanelRect = Position & Size
+/** A panel translation or resize from one edge or corner. */
 export type PanelOperation = 'move' | ResizeDirection
 
+/** All supported edges and corners in keyboard tab order. */
 export const RESIZE_DIRECTIONS: readonly ResizeDirection[] = [
   'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right',
 ]
@@ -26,7 +29,8 @@ function clamp(value: number, min: number, max: number) {
  * @param props - Storage namespace and allowed interactions.
  * @returns A localStorage key, or undefined for in-memory geometry.
  */
-export function layoutKey({ persistenceKey, draggable, resizable }: AgentChatViewProps) {
+export function layoutKey(props: AgentChatViewProps): string | undefined {
+  const { persistenceKey, draggable, resizable } = props
   const canResize = resizable === true || (Array.isArray(resizable) && resizable.length > 0)
   return persistenceKey !== undefined && (draggable === true || canResize)
     ? `dsh.embeddedAgentChat.layout.${persistenceKey}`
@@ -47,7 +51,8 @@ function loadLayout(key: string) {
  * @param key - Enabled storage address, if any.
  * @returns Requested rectangle, before applying the measured parent bounds.
  */
-export function initialLayout({ initialPosition, initialSize }: AgentChatViewProps, key: string | undefined): PanelRect {
+export function initialLayout(props: AgentChatViewProps, key: string | undefined): PanelRect {
+  const { initialPosition, initialSize } = props
   const saved = key === undefined ? undefined : loadLayout(key)
   return saved ?? {
     x: dimension(initialPosition?.x, 24),
@@ -62,7 +67,7 @@ export function initialLayout({ initialPosition, initialSize }: AgentChatViewPro
  * @param key - Enabled storage address, if any.
  * @param rect - Updated rectangle in CSS pixels.
  */
-export function saveLayout(key: string | undefined, rect: PanelRect) {
+export function saveLayout(key: string | undefined, rect: PanelRect): void {
   if (key === undefined) return
   try {
     localStorage.setItem(key, JSON.stringify(rect))
@@ -78,7 +83,8 @@ export function saveLayout(key: string | undefined, rect: PanelRect) {
  * @param props - Configured maximum and minimum dimensions.
  * @returns Rectangle fully inside the parent, including when the parent is smaller than a minimum.
  */
-export function fitLayout(rect: PanelRect, parent: Size, { minSize, maxSize }: AgentChatViewProps): PanelRect {
+export function fitLayout(rect: PanelRect, parent: Size, props: AgentChatViewProps): PanelRect {
+  const { minSize, maxSize } = props
   const maxWidth = Math.min(parent.width, dimension(maxSize?.width, parent.width))
   const maxHeight = Math.min(parent.height, dimension(maxSize?.height, parent.height))
   const width = clamp(rect.width, dimension(minSize?.width, 0), maxWidth)
@@ -132,6 +138,6 @@ export function adjustLayout(
  * @param b - Proposed rectangle.
  * @returns Whether an interaction would leave geometry unchanged.
  */
-export function sameLayout(a: PanelRect, b: PanelRect) {
+export function sameLayout(a: PanelRect, b: PanelRect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 }

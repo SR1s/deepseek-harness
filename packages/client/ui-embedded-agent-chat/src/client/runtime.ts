@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
-import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, type ChatTranslate } from './locales.ts'
@@ -171,6 +171,6 @@ export function createChatGeneration(
  * Create the observable the renderer binds to its outlet list.
  * @returns Initially empty list owned by one renderer registration.
  */
-export function createConversationMounts() {
+export function createConversationMounts(): SnapshotStore<readonly ConversationMount[]> {
   return createSnapshotStore<readonly ConversationMount[]>([])
 }

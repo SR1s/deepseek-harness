@@ -11,6 +11,16 @@ English | [中文](README.zh.md)
 
 `AgentChatView` embeds the official Chat transcript and Composer of a selected Session. The business workspace owns the title, selection, and visibility. The view owns its Session reference, panel geometry, and optional layout persistence.
 
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
 ## Use this package
 
 Enable the `embedded-agent-chat` entry in the DSH Web profile for `0.2.2-rc.5`. Add the following to the profile's `cordis.patch.yml`.
@@ -70,3 +80,7 @@ Opening, moving, and closing the panel preserve the request prefix.
 
 - The business workspace coordinates concurrent presentation of the same Session. Both surfaces use the DSH-owned draft and Session state.
 - The plugin has no runtime invariant companion. Its Renderer outlets and Session references share one generation owner and are checked through lifecycle and real-composition tests.
+
+## Dev Note
+
+The [package tests](tests/) exercise reference ownership and panel layout. The [DSH Web smoke test](../../../apps/web/tests/embedded-agent-chat.e2e.ts) exercises the built plugin and the official Conversation renderer.

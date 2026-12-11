@@ -8,9 +8,20 @@ kind: "package-reference"
 [English](README.md) | 中文
 
 <a id="summary"></a>
-## 概要
+## 概述
 
 `AgentChatView` 嵌入指定会话的官方消息列表和 Composer。业务工作区控制标题、会话选择与显隐。组件管理会话引用、面板布局及可选的布局持久化。
+
+<a id="table-of-contents"></a>
+## 目录
+
+- [使用此包](#use-this-package)
+- [实现方式](#understand-the-implementation)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
 
 <a id="use-this-package"></a>
 ## 使用此包
@@ -79,3 +90,8 @@ DSH 将提交的消息记录为所选会话的 `user/message`，并沿正常的�
 
 - 同一会话的多处展示由业务工作区协调。各视图使用 DSH 管理的草稿及会话状态。
 - renderer 出口和会话引用归同一 Runtime 代际管理，由生命周期测试和真实组装测试验证。
+
+<a id="dev-note"></a>
+## 开发备注
+
+[包内测试](tests/)覆盖会话引用的所有权和面板布局。[DSH Web smoke test](../../../apps/web/tests/embedded-agent-chat.e2e.ts)验证构建后的插件和官方 Conversation renderer。

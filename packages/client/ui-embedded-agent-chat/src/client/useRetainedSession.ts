@@ -30,7 +30,11 @@ interface Request {
  * @param open - Whether to start or continue a pending acquisition.
  * @returns Current readiness and a fresh acquisition action.
  */
-export function useRetainedSession(generation: ChatGeneration | undefined, sessionId: SessionId | undefined, open: boolean) {
+export function useRetainedSession(
+  generation: ChatGeneration | undefined,
+  sessionId: SessionId | undefined,
+  open: boolean,
+): { result: SessionState; retry: () => void } {
   const active = useRef<Request>()
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection>({ generation, sessionId, attempt, result: LOADING })

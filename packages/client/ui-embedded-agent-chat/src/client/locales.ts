@@ -1,6 +1,7 @@
 /** Panel copy and accessible names, with English fallback outside DSH. */
 import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
 
+/** English panel copy and the fallback outside an installed Runtime. */
 export const en = {
   collapse: 'Collapse chat',
   openSession: 'Open full session',
@@ -21,6 +22,7 @@ export const en = {
   'bottom-right': 'Resize bottom-right corner with the arrow keys',
 }
 
+/** Simplified Chinese panel copy. */
 export const zh: typeof en = {
   collapse: '收起对话',
   openSession: '打开完整会话',
