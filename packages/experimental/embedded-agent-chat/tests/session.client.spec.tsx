@@ -48,16 +48,20 @@ function installLocale() {
   slots.installLocale(locale)
 }
 
+function chatFlowSlot() {
+  return {
+    kind: 'single',
+    scope: 'session',
+    inject: { hooks: { groupAction: vi.fn(), groupHeaderAction: vi.fn() } },
+  } as const
+}
+
 async function declareShell() {
   await runtime.root.declare(
     {
       'shell.overlay': { kind: 'list', scope: 'root' },
       main: { kind: 'keyed', scope: 'root' },
-      'conversation.chat.flow': {
-        kind: 'single',
-        scope: 'session',
-        inject: { hooks: { groupAction: vi.fn(), groupHeaderAction: vi.fn() } },
-      },
+      'conversation.chat.flow': chatFlowSlot(),
     },
     ({ renderSlot }: PropsRenderSlots<'shell.overlay'>) => <>{renderSlot('shell.overlay', {})}</>,
   )
@@ -95,6 +99,44 @@ it('renders a controlled fallback with no provider and never invents a collapsed
   expect(screen.getByRole('region')).toBeDefined()
   view.rerender(<plugin.AgentChatView {...props} open={false} />)
   expect(view.container.childElementCount).toBe(0)
+})
+
+it('registers only while both the Chat flow and shell overlay are declared', async () => {
+  const { ctx, slots } = runtime
+  await runtime.root.declare({ main: { kind: 'keyed', scope: 'root' } }, () => null)
+  const declareChat = () =>
+    slots.register(
+      { name: 'main', key: 'chat', children: { 'conversation.chat.flow': chatFlowSlot() } },
+      (_props: PropsRenderSlots<'conversation.chat.flow'>) => null,
+    )
+  const declareOverlay = () =>
+    slots.register(
+      { name: 'main', key: 'shell', children: { 'shell.overlay': { kind: 'list', scope: 'root' } } },
+      (_props: PropsRenderSlots<'shell.overlay'>) => null,
+    )
+  ctx.provide('uiWorkspace', { openSession })
+  ctx.provide('uiConversation', {})
+  const feature = await runtime.mount(plugin)
+  const entries = () => slots.entries('embeddedAgentChat.conversation')
+
+  const removeOverlay = declareOverlay()
+  expect(entries()).toHaveLength(0)
+  const removeChat = declareChat()
+  expect(entries()).toHaveLength(1)
+
+  removeOverlay()
+  expect(entries()).toHaveLength(0)
+  declareOverlay()
+  expect(entries()).toHaveLength(1)
+  removeChat()
+  expect(entries()).toHaveLength(0)
+  const removeRestoredChat = declareChat()
+  expect(entries()).toHaveLength(1)
+
+  removeRestoredChat()
+  await feature.dispose()
+  declareChat()
+  expect(entries()).toHaveLength(0)
 })
 
 it('retires the injected renderer and reference on service loss, recovery, replacement and disposal', async () => {

@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { AgentChatView } from './client/panel/AgentChatView.tsx'
@@ -36,10 +36,8 @@ export function apply(ctx: Context): void {
   ctx.reflect.provide('embeddedAgentChat', { AgentChatProvider: providerFor(runtime), AgentChatView })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
-    const { slots } = scope
-    slots.inject('conversation.chat.flow', () =>
-      slots.inject('shell.overlay', () => registerConversation(scope, runtime)),
-    )
+    // Chat declares its flow only after Conversation has registered the content factory.
+    injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, runtime))
   })
 
   ctx.inject(['locale'], (scope) => {
@@ -57,8 +55,15 @@ export function apply(ctx: Context): void {
   })
 }
 
-// The official Chat contribution declares conversation.chat.flow only after
-// Conversation has registered its factory. Both registrations share that lifetime.
+type SlotKey = Parameters<SlotRegistry['inject']>[0]
+type SlotSetup = Parameters<SlotRegistry['inject']>[1]
+
+// Each declaration owns the next subscription, so losing any slot tears down the contribution.
+function injectSlots(slots: SlotRegistry, [first, ...rest]: readonly [SlotKey, ...SlotKey[]], setup: SlotSetup) {
+  const afterFirst = rest.reduceRight<SlotSetup>((next, key) => () => slots.inject(key, next), setup)
+  return slots.inject(first, afterFirst)
+}
+
 function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
   const { slots, sessions, uiWorkspace } = ctx
   const outlets = createSnapshotStore<readonly Destination[]>([])
