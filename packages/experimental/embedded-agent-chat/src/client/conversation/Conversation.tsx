@@ -1,50 +1,40 @@
-/** Only renderer-registered components dispatch Session and Conversation slots. */
-import { createPortal } from 'react-dom'
-import { ErrorBoundary } from 'react-error-boundary'
-import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+/** The shell supplies the renderer. The workspace owns the rendered subtree. */
+import { useLayoutEffect } from 'react'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { InjectFace, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { Destination, Runtime } from '../runtime.tsx'
+import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ChatText } from '../locales.ts'
 import { Failure, Loading } from './SessionContent.tsx'
+
+/** The panel supplies feedback in its current language and owns the retry action. */
+export interface ConversationFeedback {
+  t: ChatText
+  retry: () => void
+}
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
-    /**
-     * Private to the optional embedded Chat plugin. The sole occupant receives
-     * the panel's retry action and Session scope. Without it the panel shows
-     * a retryable error. Business plugins should render AgentChatView.
-     */
-    'embeddedAgentChat.conversation': { kind: 'single'; scope: 'session'; owner: { retry: () => void } }
+    /** Private Session content for AgentChatView. Business plugins embed the view directly. */
+    'embeddedAgentChat.conversation': {
+      kind: 'single'
+      scope: 'session'
+      owner: ConversationFeedback
+    }
   }
 }
 
-// A Slot declaring a locale namespace cannot render without the host's locale service.
-type TextProps = InjectFace<{ hooks: { panel: ObservableSnapshot<Pick<Runtime, 't'>> } }>
-type OutletProps = PropsRenderSlots<'embeddedAgentChat.conversation'> &
-  TextProps &
-  InjectFace<{ hooks: { outlets: ObservableSnapshot<readonly Destination[]> } }>
-type ConversationProps = PropsRuntime<'embeddedAgentChat.conversation'> & PropsRenderFactories & TextProps
+/** Session binding and child dispatch authorized by the mounted shell entry. */
+export type ConversationRenderer = PropsRenderSlots<'embeddedAgentChat.conversation'>
+type BridgeProps = ConversationRenderer & { connect: (renderer: ConversationRenderer) => (() => void) | undefined }
+type ConversationProps = PropsRuntime<'embeddedAgentChat.conversation'> & PropsRenderFactories
 
 /**
- * Project the authorized subtree into each panel's own DOM destination.
- * @param props - Renderer-provided Session scope, child slot and live destinations.
- * @returns Portals for this generation’s open panels.
+ * Share only the renderer capabilities bound to this mounted registration.
+ * @param props - Session scope, authorized child dispatch and the installation's connection callback.
+ * @returns No visible overlay.
  */
-export function ConversationOutlets({ SessionProvider, renderSlot, useOutlets, usePanel }: OutletProps) {
-  const { t } = usePanel(value => value)
-  const destinations = useOutlets(value => value)
-  return destinations.map(({ id, target, reference, retry }) => {
-    const failure = <Failure t={t} retry={retry} />
-    return createPortal(
-      <ErrorBoundary fallback={failure} resetKeys={[reference]}>
-        <SessionProvider session={reference} empty={() => failure}>
-          {renderSlot('embeddedAgentChat.conversation', { retry }, { fallback: failure })}
-        </SessionProvider>
-      </ErrorBoundary>,
-      target,
-      id,
-    )
-  })
+export function RendererBridge({ SessionProvider, renderSlot, connect }: BridgeProps) {
+  useLayoutEffect(() => connect({ SessionProvider, renderSlot }), [connect, SessionProvider, renderSlot])
+  return null
 }
 
 function ChatOnly({ renderSlot }: ConversationViewsProps) {
@@ -56,8 +46,7 @@ function ChatOnly({ renderSlot }: ConversationViewsProps) {
  * @param props - Session-scoped renderer capabilities and the owning panel’s retry action.
  * @returns The Chat view and Composer or the current Session status.
  */
-export function Conversation({ useSession, renderFactorySlot, retry, usePanel }: ConversationProps) {
-  const { t } = usePanel(value => value)
+export function Conversation({ useSession, renderFactorySlot, retry, t }: ConversationProps) {
   const state = useSession(session => session.openState)
   const failure = <Failure t={t} retry={retry} />
   if (state === 'error') return failure

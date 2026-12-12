@@ -1,19 +1,21 @@
-/** Panel content for the selected Session, including the destination for the official view. */
-import { useId, useLayoutEffect, useRef } from 'react'
+/** Panel feedback and inline Conversation for the selected Session. */
+import { ErrorBoundary } from 'react-error-boundary'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ChatText } from '../locales.ts'
-import type { ChatGeneration, Runtime } from '../runtime.tsx'
+import type { Runtime } from '../runtime.tsx'
+import type { ConversationFeedback, ConversationRenderer } from './Conversation.tsx'
 import type { useChatSession } from './session.ts'
 import css from './conversation.module.css'
 
+type InlineProps = ConversationFeedback & { renderer: ConversationRenderer; reference: SessionReference }
 type SessionContentProps = Runtime & ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
 
 /**
  * Present the current selection without mounting an editor for a pending reference.
  * @param props - Installed capabilities, selection and acquisition result.
- * @returns The status for this selection or a destination for its ready reference.
+ * @returns The current status or the official Conversation bound to the ready reference.
  */
 export function SessionContent({ chat, t, sessionId, result, retry }: SessionContentProps) {
   if (!chat)
@@ -30,7 +32,13 @@ export function SessionContent({ chat, t, sessionId, result, retry }: SessionCon
     )
   if (result === 'failed') return <Failure t={t} retry={retry} />
   if (!result) return <Loading t={t} />
-  return <ConversationTarget chat={chat} reference={result} retry={retry} />
+  return (
+    <div className={css.content}>
+      <ErrorBoundary fallback={<Failure t={t} retry={retry} />} resetKeys={[result]}>
+        <InlineConversation renderer={chat.renderer} reference={result} t={t} retry={retry} />
+      </ErrorBoundary>
+    </div>
+  )
 }
 
 /**
@@ -51,7 +59,7 @@ export function Loading({ t }: { t: ChatText }) {
  * @param props - Panel copy and the retry action for this selection.
  * @returns An accessible error with a retry button.
  */
-export function Failure({ t, retry }: { t: ChatText; retry: () => void }) {
+export function Failure({ t, retry }: ConversationFeedback) {
   return (
     <div className={css.status} role="alert">
       {t('failed')}
@@ -62,25 +70,11 @@ export function Failure({ t, retry }: { t: ChatText; retry: () => void }) {
   )
 }
 
-/**
- * A destination exists only for the currently open, ready panel.
- * @param props - Current generation, retained reference and retry action.
- * @returns The in-panel DOM destination for the official Conversation.
- */
-export function ConversationTarget({
-  chat,
-  reference,
-  retry,
-}: {
-  chat: ChatGeneration
-  reference: SessionReference
-  retry: () => void
-}) {
-  const target = useRef<HTMLDivElement>(null)
-  const id = useId()
-  useLayoutEffect(() => {
-    if (!target.current || chat.signal.aborted) return
-    return chat.mount({ id, target: target.current, reference, retry })
-  }, [chat, id, reference, retry])
-  return <div className={css.content} ref={target} />
+function InlineConversation({ renderer: { SessionProvider, renderSlot }, reference, t, retry }: InlineProps) {
+  const failure = <Failure t={t} retry={retry} />
+  return (
+    <SessionProvider session={reference} empty={() => failure}>
+      {renderSlot('embeddedAgentChat.conversation', { t, retry }, { fallback: failure })}
+    </SessionProvider>
+  )
 }

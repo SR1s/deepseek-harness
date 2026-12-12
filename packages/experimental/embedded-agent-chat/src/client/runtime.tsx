@@ -1,23 +1,15 @@
 /** The Provider transports one installation's live handle across the business tree. */
 import { createContext, useCallback, useContext, useSyncExternalStore, type PropsWithChildren } from 'react'
-import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { Context } from '@deepseek-ai/cordis'
+import type { ConversationRenderer } from './conversation/Conversation.tsx'
 import { defaultText, type ChatText } from './locales.ts'
-
-/** One mounted destination within the business container. */
-export interface Destination {
-  readonly id: string
-  readonly target: HTMLElement
-  readonly reference: SessionReference
-  readonly retry: () => void
-}
 
 /** A generation ends with the injected services or their renderer registration. */
 export interface ChatGeneration extends Pick<Context, 'sessions' | 'uiWorkspace'> {
   readonly signal: AbortSignal
-  mount: (destination: Destination) => () => void
+  readonly renderer: ConversationRenderer
 }
 
 /** Copy can change without replacing a working Session. */

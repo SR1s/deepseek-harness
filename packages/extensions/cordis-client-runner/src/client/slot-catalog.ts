@@ -2667,11 +2667,15 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     key: 'embeddedAgentChat.conversation',
     kind: 'single',
     scope: 'session',
-    summary: 'Private to the optional embedded Chat plugin.',
-    doc: 'Private to the optional embedded Chat plugin. The sole occupant receives\nthe panel\'s retry action and Session scope. Without it the panel shows\na retryable error. Business plugins should render AgentChatView.',
+    summary: 'Private Session content for AgentChatView.',
+    doc: 'Private Session content for AgentChatView. Business plugins embed the view directly.',
     registerOptions: [],
-    ownerProps: [],
-    ownerPropsReferences: [],
+    ownerProps: [
+      '/** The panel supplies feedback in its current language and owns the retry action. */\nexport interface ConversationFeedback {\n  t: ChatText\n  retry: () => void\n}',
+    ],
+    ownerPropsReferences: [
+      'ChatText',
+    ],
     standardProps: [
       'useRemoteAccess: (action: RemoteEndpoint) => boolean',
       'useResource: UseResource',
@@ -4109,7 +4113,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-workspace RowActionToast id \'workspace.row-toast\'',
       'experimental-client-ui-forge ActionToast id \'forge-panel.toast\'',
       'cua PermissionToast id \'cua-permission-outcome\'',
-      'embedded-agent-chat ConversationOutlets id \'embedded-agent-chat\'',
+      'embedded-agent-chat RendererBridge id \'embedded-agent-chat\'',
       'session-log-export SessionMarkdownCopyToast id \'session-log-download.copy-toast\'',
       'session-log-export SessionLogDownloadDialog id \'session-log-download\'',
     ],

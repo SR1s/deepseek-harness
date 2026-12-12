@@ -10,12 +10,12 @@ Status: implemented
 
 ## Decision
 
-[公共 Client 插件](../../../../packages/experimental/embedded-agent-chat/README.zh.md)通过同一 Cordis 实例提供 Provider 和视图。附加的 shell 浮层声明会话子插槽，用 Portal 将内容投放至视图。子插槽通过官方对话工厂的局部 views 插槽选择「会话」。
+[Client 插件](../../../../packages/experimental/embedded-agent-chat/README.zh.md)在 `shell.overlay` 注册桥接组件，声明会话子插槽，不绘制界面。桥接组件挂载期间，通过本次安装的 Runtime 提供 `SessionProvider` 和获得授权的 `renderSlot`。面板在工作区内绑定会话引用并渲染子插槽。子插槽通过官方对话工厂的局部 views 插槽选择「会话」。
 
 ## Alternatives considered
 
-转交工作区注册时获得的渲染函数，会要求每个工作区声明适当的子插槽。独立的 React 根会丢失渲染器作用域。模块级共享运行时会混淆不同安装实例，也无法跟踪 Cordis 替换。
+Portal 可以跨 React 根保留 shell 的渲染器上下文，但需要跟踪每个面板的目标 DOM 节点，且 React 事件会沿 shell 组件树传播。逐个包装工作区注册入口则需要业务插件参与渲染器接线。桥接组件让公共插件独立完成接线，工作区也能收到输入框事件。
 
 ## Consequences
 
-对话服务替换时旧 Portal 和引用一起撤销，面板保留布局。面板可选的 `locale` 服务只更新文案。两个私有插槽注册项都从面板读取文案，渲染器无需绑定国际化命名空间即可挂载它们。插件需要 shell 浮层与官方会话视图。[浏览器测试](../../../../apps/web/tests/embedded-agent-chat.e2e.ts)验证两个独立包在主界面切换到「轨迹」时的行为。
+工作区须位于 DSH 渲染器的 React 树内。桥接组件卸载或注册失效时，插件撤销渲染能力并释放会话引用。新的桥接组件挂载后，展开的面板自动重连并保留布局。可选的语言服务变化时，面板更新文案并保留编辑器。[生命周期测试](../../../../packages/experimental/embedded-agent-chat/tests/session.client.spec.tsx)覆盖代际替换和事件传播。[浏览器测试](../../../../apps/web/tests/embedded-agent-chat.e2e.ts)验证两个独立包在主界面切换到「轨迹」时的行为。

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
-import { StrictMode } from 'react'
+import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
@@ -10,8 +10,6 @@ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type {} from '../src/client/conversation/Conversation.tsx'
-import { ConversationTarget } from '../src/client/conversation/SessionContent.tsx'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -56,33 +54,72 @@ function chatFlowSlot() {
   } as const
 }
 
+function declareChat() {
+  return runtime.slots.register(
+    { name: 'main', key: 'chat', children: { 'conversation.chat.flow': chatFlowSlot() } },
+    (_props: PropsRenderSlots<'conversation.chat.flow'>) => null,
+  )
+}
+
 async function declareShell() {
   await runtime.root.declare(
     {
       'shell.overlay': { kind: 'list', scope: 'root' },
       main: { kind: 'keyed', scope: 'root' },
-      'conversation.chat.flow': chatFlowSlot(),
     },
-    ({ renderSlot }: PropsRenderSlots<'shell.overlay'>) => <>{renderSlot('shell.overlay', {})}</>,
+    ({ renderSlot }: PropsRenderSlots<'main' | 'shell.overlay'>) => (
+      <>
+        {renderSlot('main', {}, { entryKey: 'task' })}
+        {renderSlot('shell.overlay', {})}
+      </>
+    ),
   )
+  return declareChat()
 }
 
-async function setup() {
+// Keep the testing library's rerender controls while rendering the panel in a real main entry.
+function renderWorkspace(panel: ReactNode, strict = false) {
+  const Content = createContext<ReactNode>(null)
+  runtime.slots.register({ name: 'main', key: 'task' }, function Workspace() {
+    return useContext(Content)
+  })
+  const shell = runtime.slots.renderSlot('root', {})
+  return render(panel, {
+    reactStrictMode: strict,
+    wrapper: ({ children }) => <Content.Provider value={children}>{shell}</Content.Provider>,
+  })
+}
+
+async function setup(panelScope = runtime.ctx) {
+  // jsdom does not implement the font events observed by the official Composer.
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
+  onTestFinished(() => {
+    if (fonts) Object.defineProperty(document, 'fonts', fonts)
+    else Reflect.deleteProperty(document, 'fonts')
+  })
   installLocale()
-  await declareShell()
+  const removeChat = await declareShell()
   const { ctx, sessions } = runtime
-  ctx.provide('uiConversation', {})
-  const feature = await runtime.mount(plugin)
+  const connect = () => ctx.provide('uiWorkspace', { openSession })
+  const disconnect = connect()
+  ctx.provide('configForms', {
+    developerTools: { enabled: createSnapshotStore(true) },
+    get: () => stubConfigForm().scope,
+  })
+  ctx.provide('shortcuts', { catalog: createSnapshotStore([]) })
+  await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
+  const feature = panelScope.plugin(plugin)
+  await feature.await()
   const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
   const retain = vi.spyOn(sessions, 'retain')
   const count = (id: SessionId) => sessions.retainInfo(id).getSnapshot().referenceCount
-  const connect = () => ctx.provide('uiWorkspace', { openSession })
   const panel = (sessionId: string | null, open = true, key = 'controlled') => (
     <AgentChatProvider>
       <AgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
     </AgentChatProvider>
   )
-  return { feature, panel, connect, count, retain }
+  return { feature, panel, connect, disconnect, removeChat, count, retain }
 }
 
 it('keeps the browser service absent when only the Host entry is mounted', async () => {
@@ -104,11 +141,6 @@ it('renders a controlled fallback with no provider and never invents a collapsed
 it('registers only while both the Chat flow and shell overlay are declared', async () => {
   const { ctx, slots } = runtime
   await runtime.root.declare({ main: { kind: 'keyed', scope: 'root' } }, () => null)
-  const declareChat = () =>
-    slots.register(
-      { name: 'main', key: 'chat', children: { 'conversation.chat.flow': chatFlowSlot() } },
-      (_props: PropsRenderSlots<'conversation.chat.flow'>) => null,
-    )
   const declareOverlay = () =>
     slots.register(
       { name: 'main', key: 'shell', children: { 'shell.overlay': { kind: 'list', scope: 'root' } } },
@@ -140,11 +172,12 @@ it('registers only while both the Chat flow and shell overlay are declared', asy
 })
 
 it('retires the injected renderer and reference on service loss, recovery, replacement and disposal', async () => {
-  const { panel, feature, count, retain, connect } = await setup()
+  const { panel, feature, count, retain, connect, disconnect } = await setup()
+  disconnect()
   const a = await runtime.sessions.add({ id: 'a' })
-  render(panel(a))
+  renderWorkspace(panel(a))
   expect(screen.getByRole('alert').textContent).toContain('Chat unavailable')
-  let disconnect = connect()
+  const removeFirst = connect()
   await waitFor(() => {
     expect(count(a)).toBe(1)
   })
@@ -152,7 +185,7 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   const first = retain.mock.results[0]!
   assert(first.type === 'return')
   await act(async () => {
-    disconnect()
+    removeFirst()
   })
   await waitFor(() => {
     expect(count(a)).toBe(0)
@@ -160,14 +193,14 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   expect(() => first.value.binding).toThrow()
   expect(screen.getByRole('alert')).toBeDefined()
   expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
-  disconnect = connect()
+  const removeSecond = connect()
   await waitFor(() => {
     expect(count(a)).toBe(1)
   })
   const second = retain.mock.results[1]!
   assert(second.type === 'return')
   await act(async () => {
-    disconnect()
+    removeSecond()
     connect()
   })
   await waitFor(() => {
@@ -175,7 +208,9 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   })
   expect(() => second.value.binding).toThrow()
   expect(count(a)).toBe(1)
-  await feature.dispose()
+  await act(async () => {
+    await feature.dispose()
+  })
   expect(count(a)).toBe(0)
   expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
   expect(runtime.slots.spec('embeddedAgentChat.conversation')).toBeUndefined()
@@ -183,11 +218,10 @@ it('retires the injected renderer and reference on service loss, recovery, repla
 })
 
 it('retains once across collapses, drops hidden selections and remounts only for the new key', async () => {
-  const { panel, connect, count, retain } = await setup()
-  connect()
+  const { panel, count, retain } = await setup()
   const a = await runtime.sessions.add({ id: 'a' })
   const b = await runtime.sessions.add({ id: 'b' })
-  const view = render(panel(a, false))
+  const view = renderWorkspace(panel(a, false))
   expect(retain).not.toHaveBeenCalled()
   view.rerender(panel(null))
   await screen.findByText('Select a session')
@@ -200,7 +234,7 @@ it('retains once across collapses, drops hidden selections and remounts only for
   expect(onOpenChange).not.toHaveBeenCalled()
   for (let i = 0; i < 2; i++) {
     view.rerender(panel(a, false))
-    expect(view.container.innerHTML).toBe('')
+    expect(screen.queryByRole('region')).toBeNull()
     expect(count(a)).toBe(1)
     view.rerender(panel(a))
   }
@@ -218,26 +252,24 @@ it('retains once across collapses, drops hidden selections and remounts only for
 })
 
 it('ignores late readiness after Strict Mode replay, changes, collapse, replacement and unmount', async () => {
-  const { panel, connect, count } = await setup()
-  let disconnect = connect()
+  const { panel, connect, disconnect, count } = await setup()
   const pending = Promise.withResolvers<undefined>()
   const a = await runtime.sessions.add({ id: 'pending', initialOpen: () => pending.promise })
   const b = await runtime.sessions.add({ id: 'ready' })
-  const tree = (id: string, open = true) => <StrictMode>{panel(id, open)}</StrictMode>
-  const view = render(tree(a))
+  const view = renderWorkspace(panel(a), true)
   await screen.findByText('Connecting to session…')
   expect(count(a)).toBe(1)
-  view.rerender(tree(a, false))
+  view.rerender(panel(a, false))
   expect(count(a)).toBe(0)
-  view.rerender(tree(a))
+  view.rerender(panel(a))
   await act(async () => {
     disconnect()
-    disconnect = connect()
+    connect()
   })
   await waitFor(() => {
     expect(count(a)).toBe(1)
   })
-  view.rerender(tree(b))
+  view.rerender(panel(b))
   await waitFor(() => {
     expect(screen.queryByRole('status')).toBeNull()
   })
@@ -250,7 +282,7 @@ it('ignores late readiness after Strict Mode replay, changes, collapse, replacem
   expect(count(b)).toBe(1)
   const last = Promise.withResolvers<undefined>()
   const c = await runtime.sessions.add({ id: 'last', initialOpen: () => last.promise })
-  view.rerender(tree(c))
+  view.rerender(panel(c))
   expect(count(c)).toBe(1)
   view.unmount()
   expect(count(c)).toBe(0)
@@ -261,8 +293,7 @@ it('ignores late readiness after Strict Mode replay, changes, collapse, replacem
 })
 
 it('offers a fresh acquisition after retain, ready and remote open failures', async () => {
-  const { panel, connect, count, retain } = await setup()
-  connect()
+  const { panel, count, retain } = await setup()
   const a = await runtime.sessions.add({
     id: 'a',
     initialOpen: vi.fn().mockRejectedValueOnce(new Error('offline')),
@@ -270,7 +301,7 @@ it('offers a fresh acquisition after retain, ready and remote open failures', as
   retain.mockImplementationOnce(() => {
     throw new Error('invalid')
   })
-  const view = render(panel(a))
+  const view = renderWorkspace(panel(a))
   const retry = () => screen.findByRole('button', { name: 'Retry' })
   fireEvent.click(await retry())
   fireEvent.click(await retry())
@@ -294,8 +325,7 @@ it('renders both plugin slots and allows navigation with no locale service or re
   await runtime.mount(plugin)
   const id = await sessions.add({ id: 'local', snapshot: { openState: 'loading' } })
   const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
-  runtime.renderRoot()
-  render(
+  renderWorkspace(
     <AgentChatProvider>
       <AgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />
     </AgentChatProvider>,
@@ -311,40 +341,17 @@ it('renders both plugin slots and allows navigation with no locale service or re
 })
 
 async function renderConversation(panelScope = runtime.ctx) {
-  // jsdom does not implement the font events observed by the official Composer.
-  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
-  Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
-  onTestFinished(() => {
-    if (fonts) Object.defineProperty(document, 'fonts', fonts)
-    else Reflect.deleteProperty(document, 'fonts')
-  })
-  installLocale()
-  await declareShell()
-  const { ctx, sessions } = runtime
-  ctx.provide('uiWorkspace', { openSession })
-  ctx.provide('configForms', {
-    developerTools: { enabled: createSnapshotStore(true) },
-    get: () => stubConfigForm().scope,
-  })
-  ctx.provide('shortcuts', { catalog: createSnapshotStore([]) })
-  await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
-  await panelScope.plugin(plugin).await()
-  const retain = vi.spyOn(sessions, 'retain')
+  const { panel, retain } = await setup(panelScope)
+  const { sessions } = runtime
   const id = await sessions.add({ id: 'existing', snapshot: { blank: false, openState: 'loading' } })
-  const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
-  const panel = (open: boolean) => (
-    <AgentChatProvider>
-      <AgentChatView open={open} onOpenChange={onOpenChange} title="Task" sessionId={id} />
-    </AgentChatProvider>
-  )
-  runtime.renderRoot()
-  const view = render(panel(true))
+  const workspace = (open: boolean) => panel(id, open)
+  const view = renderWorkspace(workspace(true))
   const state = (openState: OpenState) =>
     sessions.updateSessionSnapshot(id, (draft) => {
       draft.openState = openState
     })
   const input = () => view.container.querySelector('[data-composer-input]')
-  return { id, view, panel, state, input, retain }
+  return { id, view, panel: workspace, state, input, retain }
 }
 
 it('preserves the official editor and reference while panel translations appear, change and disappear', async () => {
@@ -417,25 +424,111 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   })
 })
 
-it('ignores a destination whose service generation ended before the layout effect', async () => {
-  const { connect } = await setup()
-  connect()
-  const { sessions, ctx } = runtime
-  const id = await sessions.add({ id: 'retired' })
-  const mount = vi.fn()
-  const chat = { sessions, uiWorkspace: ctx.uiWorkspace, signal: AbortSignal.abort(), mount }
-  await sessions.using(id, { source: 'embeddedAgentChat' }, async (reference) => {
-    const view = render(<ConversationTarget chat={chat} reference={reference} retry={vi.fn()} />)
-    expect(mount).not.toHaveBeenCalled()
-    view.unmount()
+it('binds two inline editors to their own Sessions and releases each with its panel', async () => {
+  const { panel, count } = await setup()
+  const first = await runtime.sessions.add({ id: 'first', snapshot: { blank: false, openState: 'open' } })
+  const second = await runtime.sessions.add({ id: 'second', snapshot: { blank: false, openState: 'open' } })
+  const workspace = (showFirst: boolean) => (
+    <>
+      {showFirst && panel(first)}
+      {panel(second)}
+    </>
+  )
+  const view = renderWorkspace(workspace(true))
+  const input = (id: SessionId) =>
+    view.container.querySelector(`[data-conversation-session="${id}"] [data-composer-input]`)
+  await waitFor(() => {
+    expect(input(first)).toBeTruthy()
+    expect(input(second)).toBeTruthy()
+  })
+  const editor = input(second)
+  view.rerender(workspace(false))
+  expect(count(first)).toBe(0)
+  expect(input(first)).toBeNull()
+  expect(count(second)).toBe(1)
+  expect(input(second)).toBe(editor)
+  view.unmount()
+  expect(count(second)).toBe(0)
+})
+
+it('keeps Composer events in the workspace React tree across a renderer replacement', async () => {
+  const { panel, connect, disconnect, count } = await setup()
+  const id = await runtime.sessions.add({ id: 'inline', snapshot: { blank: false, openState: 'open' } })
+  const capture = vi.fn()
+  const view = renderWorkspace(<div onClickCapture={capture}>{panel(id)}</div>)
+  const editor = () => view.container.querySelector('[data-composer-input]')
+  await waitFor(() => {
+    expect(editor()).toBeTruthy()
+  })
+  const first = editor()!
+  // React capture follows the component tree even when a portal puts its DOM inside this div.
+  fireEvent.click(first)
+  expect(capture).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    disconnect()
+    connect()
+  })
+  await waitFor(() => {
+    expect(editor()).toBeTruthy()
+  })
+  expect(first.isConnected).toBe(false)
+  expect(count(id)).toBe(1)
+  fireEvent.click(editor()!)
+  expect(capture).toHaveBeenCalledTimes(2)
+})
+
+it('ignores a bridge whose registration was retired before its layout effect', async () => {
+  const { panel, removeChat, retain } = await setup()
+  const id = await runtime.sessions.add({ id: 'retired' })
+  function Workspace() {
+    // main commits before shell.overlay in this frame.
+    useLayoutEffect(() => {
+      removeChat()
+    }, [])
+    return panel(id)
+  }
+  renderWorkspace(<Workspace />)
+  expect(screen.getByRole('alert').textContent).toContain('Chat unavailable')
+  expect(retain).not.toHaveBeenCalled()
+  await act(async () => {
+    declareChat()
+  })
+  await waitFor(() => {
+    expect(retain).toHaveBeenCalledTimes(1)
   })
 })
 
+it('withdraws the renderer while the bridge is unmounted and reconnects the same panel', async () => {
+  const { id, state, input, retain } = await renderConversation()
+  await state('open')
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
+  const editor = input()!
+  const panel = screen.getByRole('region')
+  const count = () => runtime.sessions.retainInfo(id).getSnapshot().referenceCount
+  let restore: () => void
+  await act(async () => {
+    restore = runtime.slots.register({ name: 'shell.overlay', id: 'embedded-agent-chat', priority: -1 }, () => null)
+  })
+  expect(screen.getByRole('alert').textContent).toContain('Chat unavailable')
+  expect(editor.isConnected).toBe(false)
+  expect(count()).toBe(0)
+  await act(async () => {
+    restore()
+  })
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
+  expect(screen.getByRole('region')).toBe(panel)
+  expect(retain).toHaveBeenCalledTimes(2)
+  expect(count()).toBe(1)
+})
+
 it('can retry full-session navigation without changing the panel or its reference', async () => {
-  const { panel, connect, retain } = await setup()
-  connect()
+  const { panel, retain } = await setup()
   const id = await runtime.sessions.add({ id: 'jump' })
-  render(panel(id))
+  renderWorkspace(panel(id))
   await waitFor(() => {
     expect(screen.queryByRole('status')).toBeNull()
   })

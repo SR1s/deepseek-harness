@@ -10,12 +10,12 @@ A workspace can host an editor without owning a Session-scoped slot. The rendere
 
 ## Decision
 
-The [public Client plugin](../../../../packages/experimental/embedded-agent-chat/README.md) supplies a Provider and view from the same Cordis instance. An additive shell overlay declares a Session child and portals its output into the view. That child selects Chat through the official Conversation factory's local views slot.
+The [Client plugin](../../../../packages/experimental/embedded-agent-chat/README.md) registers a bridge in `shell.overlay` that declares a Session child and renders no UI. While mounted, it shares its `SessionProvider` and authorized `renderSlot` through the installation’s Runtime. The panel binds its Session reference and renders the child in the workspace. The child selects Chat through the official Conversation factory’s local views slot.
 
 ## Alternatives considered
 
-Forwarding a workspace registration's render functions requires every workspace to own a suitable declaration. An independent React root loses the renderer's scope. Sharing a module-level runtime conflates installations and cannot track Cordis replacement.
+A portal preserves the shell’s renderer context across React roots but requires tracking each panel’s DOM destination and routes React events through the shell. Wrapping every workspace registration would tie business plugins to renderer setup. The bridge keeps that setup in the public plugin and lets the workspace receive Composer events.
 
 ## Consequences
 
-Replacing a conversation service withdraws the old portals and references while preserving panel layout. The panel's optional locale binding updates only its text. Both private registrations read that text from the panel so the renderer can mount them without a locale namespace. The plugin needs the shell overlay and the official Chat contribution. [Browser coverage](../../../../apps/web/tests/embedded-agent-chat.e2e.ts) exercises independent bundles with the main view on Trajectory.
+The workspace must be inside the DSH renderer’s React tree. Losing the bridge or its registration withdraws the renderer and releases the reference. An open panel reconnects when a replacement mounts, retaining its layout. Optional locale changes update panel text without replacing the editor. [Lifecycle tests](../../../../packages/experimental/embedded-agent-chat/tests/session.client.spec.tsx) cover replacement and event propagation. [Browser coverage](../../../../apps/web/tests/embedded-agent-chat.e2e.ts) exercises independent bundles with the main view on Trajectory.

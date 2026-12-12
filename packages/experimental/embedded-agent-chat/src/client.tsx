@@ -6,10 +6,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { AgentChatView } from './client/panel/AgentChatView.tsx'
-import { Conversation, ConversationOutlets } from './client/conversation/Conversation.tsx'
+import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { defaultText, en, zh } from './client/locales.ts'
-import { providerFor, unavailable, type ChatGeneration, type Destination, type Runtime } from './client/runtime.tsx'
+import { providerFor, unavailable, type Runtime } from './client/runtime.tsx'
 
 export { AgentChatView }
 export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
@@ -57,39 +57,33 @@ export function apply(ctx: Context): void {
 
 function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
   const { slots, sessions, uiWorkspace } = ctx
-  const outlets = createSnapshotStore<readonly Destination[]>([])
-  const lifetime = new AbortController()
-  const chat: ChatGeneration = {
-    signal: lifetime.signal,
-    sessions,
-    uiWorkspace,
-    mount(destination) {
-      outlets.set([...outlets.getSnapshot(), destination])
-      return () => {
-        outlets.set(outlets.getSnapshot().filter(item => item !== destination))
-      }
-    },
+  const registration = new AbortController()
+  const { signal } = registration
+
+  function connect(renderer: ConversationRenderer) {
+    if (signal.aborted) return
+    const chat = { sessions, uiWorkspace, signal, renderer }
+    function disconnect() {
+      signal.removeEventListener('abort', disconnect)
+      if (runtime.getSnapshot().chat === chat) runtime.set({ ...runtime.getSnapshot(), chat: undefined })
+    }
+    signal.addEventListener('abort', disconnect)
+    runtime.set({ ...runtime.getSnapshot(), chat })
+    return disconnect
   }
+
   yield slots.register(
     {
       name: 'shell.overlay',
       id: 'embedded-agent-chat',
       children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-      inject: () => ({ hooks: { outlets, panel: runtime } }),
+      inject: () => ({ connect }),
     },
-    ConversationOutlets,
+    RendererBridge,
   )
-  yield slots.register(
-    {
-      name: 'embeddedAgentChat.conversation',
-      inject: () => ({ hooks: { panel: runtime } }),
-    },
-    Conversation,
-  )
-  runtime.set({ ...runtime.getSnapshot(), chat })
+  yield slots.register({ name: 'embeddedAgentChat.conversation' }, Conversation)
+  // Retire the renderer before Cordis removes its child or React unmounts the bridge.
   yield () => {
-    runtime.set({ ...runtime.getSnapshot(), chat: undefined })
-    outlets.set([])
-    lifetime.abort()
+    registration.abort()
   }
 }
