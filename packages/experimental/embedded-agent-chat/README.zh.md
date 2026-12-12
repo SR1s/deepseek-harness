@@ -69,7 +69,9 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 [浮窗](src/client/panel/AgentChatView.tsx)负责标题栏操作、键盘和指针交互。[布局](src/client/panel/layout.ts)、[属性](src/client/panel/props.ts)和[样式](src/client/panel/panel.module.css)与浮窗放在同一目录。[会话内容](src/client/conversation/SessionContent.tsx)负责连接状态、重试和编辑器的挂载位置。
 
-[Client 入口](src/client.tsx)为每次安装提供一对组件。缺少必要的对话服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/conversation/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
+[Client 入口](src/client.tsx)为每次安装提供一对组件。缺少必要的对话服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。
+
+[`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时启用[渲染出口](src/client/conversation/Conversation.tsx)，任一插槽撤销时清理注册。渲染出口通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
 
 面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
 

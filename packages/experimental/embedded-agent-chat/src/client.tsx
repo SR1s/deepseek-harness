@@ -3,11 +3,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { AgentChatView } from './client/panel/AgentChatView.tsx'
 import { Conversation, ConversationOutlets } from './client/conversation/Conversation.tsx'
+import { injectSlots } from './client/inject-slots.ts'
 import { defaultText, en, zh } from './client/locales.ts'
 import { providerFor, unavailable, type ChatGeneration, type Destination, type Runtime } from './client/runtime.tsx'
 
@@ -53,21 +53,6 @@ export function apply(ctx: Context): void {
     })
     refreshText()
   })
-}
-
-type SlotKey = Parameters<SlotRegistry['inject']>[0]
-type SlotKeys = readonly [SlotKey, ...SlotKey[]]
-type SlotSetup = Parameters<SlotRegistry['inject']>[1]
-
-// Each declaration owns the next subscription, so losing any slot tears down the contribution.
-function injectSlots(
-  slots: SlotRegistry,
-  [first, second, ...rest]: SlotKeys,
-  setup: SlotSetup,
-): ReturnType<SlotRegistry['inject']> {
-  if (second === undefined) return slots.inject(first, setup)
-
-  return slots.inject(first, () => injectSlots(slots, [second, ...rest], setup))
 }
 
 function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {

@@ -67,7 +67,9 @@ DSH discovers the [Host declaration](src/index.ts) and builds the [Client export
 
 The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard and pointer gestures. Its [layout](src/client/panel/layout.ts), [props](src/client/panel/props.ts) and [styles](src/client/panel/panel.module.css) live beside it. The [Session content](src/client/conversation/SessionContent.tsx) owns connection feedback, retry and the editor destination.
 
-[The Client entry](src/client.tsx) publishes one component pair per installation. An open panel shows an error if the Provider or a required conversation service is missing. The panel reconnects when the service returns. The [registered outlet](src/client/conversation/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
+[The Client entry](src/client.tsx) publishes one component pair per installation. An open panel shows an error if the Provider or a required conversation service is missing. The panel reconnects when the service returns.
+
+[`injectSlots`](src/client/inject-slots.ts) registers the [outlet](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. Removing either declaration unregisters the outlet. The outlet binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
 
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 
