@@ -16,8 +16,18 @@ type SessionContentProps = Runtime & ReturnType<typeof useChatSession> & { sessi
  * @returns The status for this selection or a destination for its ready reference.
  */
 export function SessionContent({ chat, t, sessionId, result, retry }: SessionContentProps) {
-  if (!chat) return <div className={css.status} role="alert">{t('unavailable')}</div>
-  if (!sessionId) return <div className={css.status} role="status">{t('empty')}</div>
+  if (!chat)
+    return (
+      <div className={css.status} role="alert">
+        {t('unavailable')}
+      </div>
+    )
+  if (!sessionId)
+    return (
+      <div className={css.status} role="status">
+        {t('empty')}
+      </div>
+    )
   if (result === 'failed') return <Failure t={t} retry={retry} />
   if (!result) return <Loading t={t} />
   return <ConversationTarget chat={chat} reference={result} retry={retry} />
@@ -29,7 +39,11 @@ export function SessionContent({ chat, t, sessionId, result, retry }: SessionCon
  * @returns The connecting status.
  */
 export function Loading({ t }: { t: ChatText }) {
-  return <div className={css.status} role="status">{t('loading')}</div>
+  return (
+    <div className={css.status} role="status">
+      {t('loading')}
+    </div>
+  )
 }
 
 /**
@@ -41,7 +55,9 @@ export function Failure({ t, retry }: { t: ChatText; retry: () => void }) {
   return (
     <div className={css.status} role="alert">
       {t('failed')}
-      <Button variant="outline" size="sm" onClick={retry}>{t('retry')}</Button>
+      <Button variant="outline" size="sm" onClick={retry}>
+        {t('retry')}
+      </Button>
     </div>
   )
 }
@@ -51,7 +67,11 @@ export function Failure({ t, retry }: { t: ChatText; retry: () => void }) {
  * @param props - Current generation, retained reference and retry action.
  * @returns The in-panel DOM destination for the official Conversation.
  */
-export function ConversationTarget({ chat, reference, retry }: {
+export function ConversationTarget({
+  chat,
+  reference,
+  retry,
+}: {
   chat: ChatGeneration
   reference: SessionReference
   retry: () => void

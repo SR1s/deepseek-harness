@@ -53,8 +53,12 @@
   user-select: none;
 }
 
-.drag { cursor: grab; }
-.drag:active { cursor: grabbing; }
+.drag {
+  cursor: grab;
+}
+.drag:active {
+  cursor: grabbing;
+}
 
 .grip {
   position: absolute;
@@ -62,10 +66,18 @@
   height: 8px;
 }
 
-.grip[data-handle^='top'] { top: 0; }
-.grip[data-handle^='bottom'] { bottom: 0; }
-.grip[data-handle$='left'] { left: 0; }
-.grip[data-handle$='right'] { right: 0; }
+.grip[data-handle^='top'] {
+  top: 0;
+}
+.grip[data-handle^='bottom'] {
+  bottom: 0;
+}
+.grip[data-handle$='left'] {
+  left: 0;
+}
+.grip[data-handle$='right'] {
+  right: 0;
+}
 
 .grip[data-handle='left'],
 .grip[data-handle='right'] {
@@ -90,7 +102,9 @@
 }
 
 .grip[data-handle='top-right'],
-.grip[data-handle='bottom-left'] { cursor: nesw-resize; }
+.grip[data-handle='bottom-left'] {
+  cursor: nesw-resize;
+}
 
 .drag:focus-visible,
 .grip:focus-visible {

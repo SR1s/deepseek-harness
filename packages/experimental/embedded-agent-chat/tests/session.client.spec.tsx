@@ -21,11 +21,14 @@ const onOpenChange = vi.fn()
 const openSession = vi.fn()
 
 beforeEach(async () => {
-  vi.stubGlobal('ResizeObserver', class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   runtime = await SlotTestRuntime.create()
 })
 
@@ -43,13 +46,18 @@ async function declareShell() {
   const locale = new LocaleRuntime(ctx)
   ctx.provide('locale', locale)
   slots.installLocale(locale)
-  await runtime.root.declare({
-    'shell.overlay': { kind: 'list', scope: 'root' },
-    'main': { kind: 'keyed', scope: 'root' },
-    'conversation.chat.flow': {
-      kind: 'single', scope: 'session', inject: { hooks: { groupAction: vi.fn(), groupHeaderAction: vi.fn() } },
+  await runtime.root.declare(
+    {
+      'shell.overlay': { kind: 'list', scope: 'root' },
+      main: { kind: 'keyed', scope: 'root' },
+      'conversation.chat.flow': {
+        kind: 'single',
+        scope: 'session',
+        inject: { hooks: { groupAction: vi.fn(), groupHeaderAction: vi.fn() } },
+      },
     },
-  }, ({ renderSlot }: PropsRenderSlots<'shell.overlay'>) => <>{renderSlot('shell.overlay', {})}</>)
+    ({ renderSlot }: PropsRenderSlots<'shell.overlay'>) => <>{renderSlot('shell.overlay', {})}</>,
+  )
 }
 
 async function setup() {
@@ -91,24 +99,34 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   render(panel(a))
   expect(screen.getByRole('alert').textContent).toContain('Chat unavailable')
   let disconnect = connect()
-  await waitFor(() => { expect(count(a)).toBe(1) })
+  await waitFor(() => {
+    expect(count(a)).toBe(1)
+  })
   expect(runtime.slots.entries('embeddedAgentChat.conversation')).toHaveLength(1)
   const first = retain.mock.results[0]!
   assert(first.type === 'return')
-  await act(async () => { disconnect() })
-  await waitFor(() => { expect(count(a)).toBe(0) })
+  await act(async () => {
+    disconnect()
+  })
+  await waitFor(() => {
+    expect(count(a)).toBe(0)
+  })
   expect(() => first.value.binding).toThrow()
   expect(screen.getByRole('alert')).toBeDefined()
   expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
   disconnect = connect()
-  await waitFor(() => { expect(count(a)).toBe(1) })
+  await waitFor(() => {
+    expect(count(a)).toBe(1)
+  })
   const second = retain.mock.results[1]!
   assert(second.type === 'return')
   await act(async () => {
     disconnect()
     connect()
   })
-  await waitFor(() => { expect(retain).toHaveBeenCalledTimes(3) })
+  await waitFor(() => {
+    expect(retain).toHaveBeenCalledTimes(3)
+  })
   expect(() => second.value.binding).toThrow()
   expect(count(a)).toBe(1)
   await feature.dispose()
@@ -128,7 +146,9 @@ it('retains once across collapses, drops hidden selections and remounts only for
   view.rerender(panel(null))
   await screen.findByText('Select a session')
   view.rerender(panel(a))
-  await waitFor(() => { expect(screen.queryByRole('status')).toBeNull() })
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull()
+  })
   fireEvent.click(screen.getByRole('button', { name: 'Open full session' }))
   expect(openSession).toHaveBeenCalledExactlyOnceWith(a)
   expect(onOpenChange).not.toHaveBeenCalled()
@@ -168,12 +188,18 @@ it('ignores late readiness after Strict Mode replay, changes, collapse, replacem
     disconnect()
     disconnect = connect()
   })
-  await waitFor(() => { expect(count(a)).toBe(1) })
+  await waitFor(() => {
+    expect(count(a)).toBe(1)
+  })
   view.rerender(tree(b))
-  await waitFor(() => { expect(screen.queryByRole('status')).toBeNull() })
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull()
+  })
   expect(count(a)).toBe(0)
   expect(count(b)).toBe(1)
-  await act(async () => { pending.resolve(undefined) })
+  await act(async () => {
+    pending.resolve(undefined)
+  })
   expect(screen.queryByRole('alert')).toBeNull()
   expect(count(b)).toBe(1)
   const last = Promise.withResolvers<undefined>()
@@ -182,7 +208,9 @@ it('ignores late readiness after Strict Mode replay, changes, collapse, replacem
   expect(count(c)).toBe(1)
   view.unmount()
   expect(count(c)).toBe(0)
-  await act(async () => { last.reject(new Error('late failure')) })
+  await act(async () => {
+    last.reject(new Error('late failure'))
+  })
   expect(count(b)).toBe(0)
 })
 
@@ -190,14 +218,19 @@ it('offers a fresh acquisition after retain, ready and remote open failures', as
   const { panel, connect, count, retain } = await setup()
   connect()
   const a = await runtime.sessions.add({
-    id: 'a', initialOpen: vi.fn().mockRejectedValueOnce(new Error('offline')),
+    id: 'a',
+    initialOpen: vi.fn().mockRejectedValueOnce(new Error('offline')),
   })
-  retain.mockImplementationOnce(() => { throw new Error('invalid') })
+  retain.mockImplementationOnce(() => {
+    throw new Error('invalid')
+  })
   const view = render(panel(a))
   const retry = () => screen.findByRole('button', { name: 'Retry' })
   fireEvent.click(await retry())
   fireEvent.click(await retry())
-  await waitFor(() => { expect(screen.queryByRole('status')).toBeNull() })
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull()
+  })
   expect(count(a)).toBe(1)
   expect(retain).toHaveBeenCalledTimes(3)
   const b = await runtime.sessions.add({ id: 'unknown', snapshot: { openState: 'error' } })
@@ -207,7 +240,9 @@ it('offers a fresh acquisition after retain, ready and remote open failures', as
   expect(count(b)).toBe(0)
 })
 
-it('mounts the registered Conversation in the panel, follows open state and removes only its editor', async ({ onTestFinished }) => {
+it('mounts the registered Conversation in the panel, follows open state and removes only its editor', async ({
+  onTestFinished,
+}) => {
   // jsdom does not implement the font events observed by the official Composer.
   const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
   Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
@@ -218,7 +253,10 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   await declareShell()
   const { ctx, sessions } = runtime
   ctx.provide('uiWorkspace', { openSession })
-  ctx.provide('configForms', { developerTools: { enabled: createSnapshotStore(true) }, get: () => stubConfigForm().scope })
+  ctx.provide('configForms', {
+    developerTools: { enabled: createSnapshotStore(true) },
+    get: () => stubConfigForm().scope,
+  })
   ctx.provide('shortcuts', { catalog: createSnapshotStore([]) })
   await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
   await runtime.mount(plugin)
@@ -231,22 +269,31 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   )
   runtime.renderRoot()
   const view = render(panel(true))
-  const state = (openState: OpenState) => sessions.updateSessionSnapshot(id, (draft) => { draft.openState = openState })
+  const state = (openState: OpenState) =>
+    sessions.updateSessionSnapshot(id, (draft) => {
+      draft.openState = openState
+    })
   await screen.findByText('Connecting to session…')
   await state('open')
   const input = () => view.container.querySelector('[data-composer-input]')
-  await waitFor(() => { expect(input()).toBeTruthy() })
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
   await state('error')
   expect(input()).toBeNull()
   expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined()
   await state('open')
-  await waitFor(() => { expect(input()).toBeTruthy() })
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
   const before = input()!
   view.rerender(panel(false))
   expect(before.isConnected).toBe(false)
   expect(sessions.retainInfo(id).getSnapshot().referenceCount).toBe(1)
   view.rerender(panel(true))
-  await waitFor(() => { expect(input()).toBeTruthy() })
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
   expect(input()).not.toBe(before)
   view.rerender(panel(false))
   const absent = ctx.uiSession.bindingSource(undefined)
@@ -256,7 +303,9 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   const retry = await screen.findByRole('button', { name: 'Retry' })
   binding.mockRestore()
   fireEvent.click(retry)
-  await waitFor(() => { expect(input()).toBeTruthy() })
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
 })
 
 it('ignores a destination whose service generation ended before the layout effect', async () => {
@@ -278,8 +327,12 @@ it('can retry full-session navigation without changing the panel or its referenc
   connect()
   const id = await runtime.sessions.add({ id: 'jump' })
   render(panel(id))
-  await waitFor(() => { expect(screen.queryByRole('status')).toBeNull() })
-  openSession.mockImplementationOnce(() => { throw new Error('not available') })
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+  openSession.mockImplementationOnce(() => {
+    throw new Error('not available')
+  })
   const button = screen.getByRole('button', { name: 'Open full session' })
   fireEvent.click(button)
   expect(screen.getByRole('alert').textContent).toContain('Could not navigate')
@@ -291,9 +344,16 @@ it('can retry full-session navigation without changing the panel or its referenc
 
 it('persists only completed gestures, changes namespaces and ignores input in a zero-size parent', () => {
   const renderPanel = (key: string) => (
-    <plugin.AgentChatView open title="Task" onOpenChange={onOpenChange} persistenceKey={key}
-      initialPosition={{ x: 15, y: 20 }} initialSize={{ width: 300, height: 200 }}
-      draggable resizable={['bottom-right']} />
+    <plugin.AgentChatView
+      open
+      title="Task"
+      onOpenChange={onOpenChange}
+      persistenceKey={key}
+      initialPosition={{ x: 15, y: 20 }}
+      initialSize={{ width: 300, height: 200 }}
+      draggable
+      resizable={['bottom-right']}
+    />
   )
   const { rerender } = render(renderPanel('hidden'))
   const panel = screen.getByRole('region')

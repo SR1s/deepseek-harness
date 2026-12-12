@@ -4,8 +4,7 @@ import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
 
 /** Edges and corners, relative to the panel. */
 export type ResizeDirection =
-  | 'top' | 'bottom' | 'left' | 'right'
-  | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 
 /** Visibility and Session selection are controlled independently of layout. */
 export interface AgentChatViewProps {

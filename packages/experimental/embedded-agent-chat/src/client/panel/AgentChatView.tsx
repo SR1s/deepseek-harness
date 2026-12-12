@@ -4,7 +4,10 @@ import { useDrag } from '@use-gesture/react'
 import clsx from 'clsx'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
 import {
-  Button, IconChevronDownOutlineRegular, IconFullscreenOutlineRegular, Tooltip,
+  Button,
+  IconChevronDownOutlineRegular,
+  IconFullscreenOutlineRegular,
+  Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
@@ -17,7 +20,13 @@ import css from './panel.module.css'
 type Handle = 'move' | ResizeDirection
 
 /** Pointer capture and keyboard movement share the same gesture origin. */
-function Grip({ handle, label, rect, change, children }: {
+function Grip({
+  handle,
+  label,
+  rect,
+  change,
+  children,
+}: {
   handle: Handle
   label: string
   rect: FloatRect
@@ -34,9 +43,15 @@ function Grip({ handle, label, rect, change, children }: {
     change(start.current, handle, dx, dy, last)
   })
   return (
-    <div {...bind()} className={handle === 'move' ? css.drag : css.grip}
-      data-handle={handle} tabIndex={0} role="group" aria-label={label}
-      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight">
+    <div
+      {...bind()}
+      className={handle === 'move' ? css.drag : css.grip}
+      data-handle={handle}
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+    >
       {children}
     </div>
   )
@@ -50,7 +65,7 @@ function Grip({ handle, label, rect, change, children }: {
 export function AgentChatView(props: AgentChatViewProps) {
   const { open, onOpenChange, sessionId, title, icon, draggable, className } = props
   const { chat, t } = useRuntime()
-  const id = sessionId?.trim() ? sessionId as SessionId : undefined
+  const id = sessionId?.trim() ? (sessionId as SessionId) : undefined
   const session = useChatSession(chat, id, open)
   const { handles, key } = controls(props)
   const [layout, setLayout] = useState(() => ({ key, rect: initialRect(props, key) }))
@@ -69,7 +84,9 @@ export function AgentChatView(props: AgentChatViewProps) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(container)
-    return () => { observer.disconnect() }
+    return () => {
+      observer.disconnect()
+    }
   }, [open])
 
   if (!open) return null
@@ -81,24 +98,38 @@ export function AgentChatView(props: AgentChatViewProps) {
     setLayout({ key, rect: next })
     if (done) saveRect(key, next)
   }
-  const collapse = (): void => { onOpenChange(false) }
-  const openSession = chat && id ? (): void => {
-    try {
-      chat.uiWorkspace.openSession(id)
-      setNavigationError(undefined)
-    } catch {
-      setNavigationError(id)
-    }
-  } : undefined
-  const heading = <>{icon}<span className={css.title}>{title}</span></>
+  const collapse = (): void => {
+    onOpenChange(false)
+  }
+  const openSession =
+    chat && id
+      ? (): void => {
+        try {
+          chat.uiWorkspace.openSession(id)
+          setNavigationError(undefined)
+        } catch {
+          setNavigationError(id)
+        }
+      }
+      : undefined
+  const heading = (
+    <>
+      {icon}
+      <span className={css.title}>{title}</span>
+    </>
+  )
 
   return (
     <div ref={area} className={css.area}>
       <section aria-label={title} className={clsx(css.panel, className)} style={{ left: x, top: y, width, height }}>
         <header className={css.header}>
-          {draggable
-            ? <Grip handle="move" rect={rect} change={change} label={t('move')}>{heading}</Grip>
-            : <div className={css.heading}>{heading}</div>}
+          {draggable ? (
+            <Grip handle="move" rect={rect} change={change} label={t('move')}>
+              {heading}
+            </Grip>
+          ) : (
+            <div className={css.heading}>{heading}</div>
+          )}
           <Tooltip label={t('open')} portal>
             <Button size="sm" aria-label={t('open')} disabled={!openSession} onClick={openSession}>
               <IconFullscreenOutlineRegular size={16} />

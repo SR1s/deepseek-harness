@@ -3,17 +3,30 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
-import { captureStableAria, compareOrRefreshGolden, launchWebScaffold, seedSession, watchConsole, webSnapshotMode } from './scaffold.ts'
+import {
+  captureStableAria,
+  compareOrRefreshGolden,
+  launchWebScaffold,
+  seedSession,
+  watchConsole,
+  webSnapshotMode,
+} from './scaffold.ts'
 import { newEnglishPage, pinBrowserClock, WEB_FIXTURE_TIME } from './support.ts'
 
 it('keeps a workspace on Chat when the same main session switches to Trajectory', async () => {
-  const packages = ['../../../packages/experimental/embedded-agent-chat', './fixtures/plugins/fixture-embedded-chat']
-    .map(path => ({ dir: fileURLToPath(new URL(path, import.meta.url)), enabled: true }))
+  const packages = [
+    '../../../packages/experimental/embedded-agent-chat',
+    './fixtures/plugins/fixture-embedded-chat',
+  ].map(path => ({ dir: fileURLToPath(new URL(path, import.meta.url)), enabled: true }))
   const scaffold = await launchWebScaffold({ profile: { packages }, developerTools: true })
   try {
     const source = new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url)
-    const expected = fileURLToPath(new URL('../../../snapshots/web/embedded-agent-chat/panel.expected.md', import.meta.url))
-    await seedSession(scaffold, await readFile(source, 'utf8'), 'embedded-session', undefined, { createdAt: WEB_FIXTURE_TIME })
+    const expected = fileURLToPath(
+      new URL('../../../snapshots/web/embedded-agent-chat/panel.expected.md', import.meta.url),
+    )
+    await seedSession(scaffold, await readFile(source, 'utf8'), 'embedded-session', undefined, {
+      createdAt: WEB_FIXTURE_TIME,
+    })
     const browser = await chromium.launch()
     try {
       const page = await newEnglishPage(browser, 900)
@@ -49,11 +62,12 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       await editor.waitFor()
       const title = panel.getByLabel('Move panel with arrow keys')
       const left = panel.getByLabel('Resize left edge')
-      const geometry = async () => panel.evaluate((node) => {
-        const { x, y, width, height } = node.getBoundingClientRect()
-        const parent = node.parentElement!.getBoundingClientRect()
-        return [x - parent.x, y - parent.y, width, height]
-      })
+      const geometry = async () =>
+        panel.evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          const parent = node.parentElement!.getBoundingClientRect()
+          return [x - parent.x, y - parent.y, width, height]
+        })
       expect(await geometry()).toEqual([24, 40, 540, 560])
       await title.press('ArrowRight')
       await left.press('ArrowLeft')
@@ -81,7 +95,9 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       await editor.waitFor()
       expect(await geometry()).toEqual([130, 190, 470, 490])
       await page.emulateMedia({ colorScheme: 'dark' })
-      await workspace.evaluate((node) => { node.style.width = '330px' })
+      await workspace.evaluate((node) => {
+        node.style.width = '330px'
+      })
       await expect.poll(geometry).toEqual([0, 190, 330, 490])
       await page.reload()
       await expect.poll(geometry).toEqual([130, 190, 470, 490])

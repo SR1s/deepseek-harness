@@ -25,14 +25,18 @@ interface Attempt {
  * @param open - Controlled visibility.
  * @returns Only the result owned by this selection and retry.
  */
-export function useChatSession(chat: ChatGeneration | undefined, id: SessionId | undefined, open: boolean): {
+export function useChatSession(
+  chat: ChatGeneration | undefined,
+  id: SessionId | undefined,
+  open: boolean,
+): {
   result: Attempt['result'] | undefined
   retry: () => void
 } {
   const [revision, retry] = useReducer((n: number) => n + 1, 0)
   const [attempt, setAttempt] = useState<Attempt>()
-  const result = attempt && attempt.chat === chat && attempt.id === id && attempt.revision === revision
-    ? attempt.result : undefined
+  const result =
+    attempt && attempt.chat === chat && attempt.id === id && attempt.revision === revision ? attempt.result : undefined
   const retain = open || (result !== undefined && result !== 'failed')
 
   useEffect(() => {
@@ -60,7 +64,9 @@ export function useChatSession(chat: ChatGeneration | undefined, id: SessionId |
       if (failed) release()
       setAttempt({ chat, id, revision, result: failed ? 'failed' : reference })
     }
-    void reference.ready.then(settle, () => { settle() })
+    void reference.ready.then(settle, () => {
+      settle()
+    })
     return release
   }, [chat, id, retain, revision])
 

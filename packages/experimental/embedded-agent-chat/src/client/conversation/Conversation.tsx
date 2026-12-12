@@ -4,7 +4,11 @@ import { ErrorBoundary } from 'react-error-boundary'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {
-  InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime,
+  InjectFace,
+  PropsLocale,
+  PropsRenderFactories,
+  PropsRenderSlots,
+  PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { Destination } from '../runtime.tsx'
 import { Failure, Loading } from './SessionContent.tsx'
@@ -21,8 +25,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 type TextProps = PropsLocale<'embeddedAgentChat'>
-type OutletProps = PropsRenderSlots<'embeddedAgentChat.conversation'> & TextProps
-  & InjectFace<{ hooks: { outlets: ObservableSnapshot<readonly Destination[]> } }>
+type OutletProps = PropsRenderSlots<'embeddedAgentChat.conversation'> &
+  TextProps &
+  InjectFace<{ hooks: { outlets: ObservableSnapshot<readonly Destination[]> } }>
 type ConversationProps = PropsRuntime<'embeddedAgentChat.conversation'> & PropsRenderFactories & TextProps
 
 /**
@@ -40,7 +45,8 @@ export function ConversationOutlets({ SessionProvider, renderSlot, useOutlets, t
           {renderSlot('embeddedAgentChat.conversation', { retry }, { fallback: failure })}
         </SessionProvider>
       </ErrorBoundary>,
-      target, id,
+      target,
+      id,
     )
   })
 }
@@ -59,7 +65,12 @@ export function Conversation({ useSession, renderFactorySlot, retry, t }: Conver
   const failure = <Failure t={t} retry={retry} />
   if (state === 'error') return failure
   if (state !== 'open') return <Loading t={t} />
-  return renderFactorySlot('conversation.content', { variant: 'embedded', phase: 'active', hero: false }, {
-    slots: { views: ChatOnly }, fallback: failure,
-  })
+  return renderFactorySlot(
+    'conversation.content',
+    { variant: 'embedded', phase: 'active', hero: false },
+    {
+      slots: { views: ChatOnly },
+      fallback: failure,
+    },
+  )
 }

@@ -42,12 +42,16 @@ export function apply(ctx: Context): void {
       runtime.set({ ...runtime.getSnapshot(), t: locale.bind('embeddedAgentChat') })
     }
     scope.effect(() => locale.subscribe(translate))
-    scope.effect(() => () => { runtime.set(unavailable) })
+    scope.effect(() => () => {
+      runtime.set(unavailable)
+    })
     translate()
 
     scope.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (installed) => {
       const { slots } = installed
-      slots.inject('conversation.chat.flow', () => slots.inject('shell.overlay', () => registerConversation(installed, runtime)))
+      slots.inject('conversation.chat.flow', () =>
+        slots.inject('shell.overlay', () => registerConversation(installed, runtime)),
+      )
     })
   })
 }
@@ -60,20 +64,32 @@ function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
   const lifetime = new AbortController()
   const chat: ChatGeneration = {
     signal: lifetime.signal,
-    sessions, uiWorkspace,
+    sessions,
+    uiWorkspace,
     mount(destination) {
       outlets.set([...outlets.getSnapshot(), destination])
-      return () => { outlets.set(outlets.getSnapshot().filter(item => item !== destination)) }
+      return () => {
+        outlets.set(outlets.getSnapshot().filter(item => item !== destination))
+      }
     },
   }
-  yield slots.register({
-    name: 'shell.overlay', id: 'embedded-agent-chat', locale: 'embeddedAgentChat',
-    children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-    inject: () => ({ hooks: { outlets } }),
-  }, ConversationOutlets)
-  yield slots.register({
-    name: 'embeddedAgentChat.conversation', locale: 'embeddedAgentChat',
-  }, Conversation)
+  yield slots.register(
+    {
+      name: 'shell.overlay',
+      id: 'embedded-agent-chat',
+      locale: 'embeddedAgentChat',
+      children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
+      inject: () => ({ hooks: { outlets } }),
+    },
+    ConversationOutlets,
+  )
+  yield slots.register(
+    {
+      name: 'embeddedAgentChat.conversation',
+      locale: 'embeddedAgentChat',
+    },
+    Conversation,
+  )
   runtime.set({ ...runtime.getSnapshot(), chat })
   yield () => {
     if (runtime.getSnapshot().chat === chat) runtime.set({ ...runtime.getSnapshot(), chat: undefined })
