@@ -2,7 +2,7 @@
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -41,11 +41,14 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-async function declareShell() {
+function installLocale() {
   const { ctx, slots } = runtime
   const locale = new LocaleRuntime(ctx)
   ctx.provide('locale', locale)
   slots.installLocale(locale)
+}
+
+async function declareShell() {
   await runtime.root.declare(
     {
       'shell.overlay': { kind: 'list', scope: 'root' },
@@ -61,6 +64,7 @@ async function declareShell() {
 }
 
 async function setup() {
+  installLocale()
   await declareShell()
   const { ctx, sessions } = runtime
   ctx.provide('uiConversation', {})
@@ -240,9 +244,31 @@ it('offers a fresh acquisition after retain, ready and remote open failures', as
   expect(count(b)).toBe(0)
 })
 
-it('mounts the registered Conversation in the panel, follows open state and removes only its editor', async ({
-  onTestFinished,
-}) => {
+it('renders both plugin slots and allows navigation with no locale service or renderer locale', async () => {
+  await declareShell()
+  const { ctx, sessions } = runtime
+  ctx.provide('uiWorkspace', { openSession })
+  ctx.provide('uiConversation', {})
+  await runtime.mount(plugin)
+  const id = await sessions.add({ id: 'local', snapshot: { openState: 'loading' } })
+  const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+  runtime.renderRoot()
+  render(
+    <AgentChatProvider>
+      <AgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />
+    </AgentChatProvider>,
+  )
+  await screen.findByText('正在连接会话…')
+  await sessions.updateSessionSnapshot(id, (draft) => {
+    draft.openState = 'error'
+  })
+  await screen.findByRole('button', { name: '重试' })
+  fireEvent.click(screen.getByRole('button', { name: '打开完整会话' }))
+  expect(openSession).toHaveBeenCalledExactlyOnceWith(id)
+  expect(sessions.retainInfo(id).getSnapshot().referenceCount).toBe(1)
+})
+
+async function renderConversation(panelScope = runtime.ctx) {
   // jsdom does not implement the font events observed by the official Composer.
   const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
   Object.defineProperty(document, 'fonts', { configurable: true, value: new EventTarget() })
@@ -250,6 +276,7 @@ it('mounts the registered Conversation in the panel, follows open state and remo
     if (fonts) Object.defineProperty(document, 'fonts', fonts)
     else Reflect.deleteProperty(document, 'fonts')
   })
+  installLocale()
   await declareShell()
   const { ctx, sessions } = runtime
   ctx.provide('uiWorkspace', { openSession })
@@ -259,7 +286,8 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   })
   ctx.provide('shortcuts', { catalog: createSnapshotStore([]) })
   await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
-  await runtime.mount(plugin)
+  await panelScope.plugin(plugin).await()
+  const retain = vi.spyOn(sessions, 'retain')
   const id = await sessions.add({ id: 'existing', snapshot: { blank: false, openState: 'loading' } })
   const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
   const panel = (open: boolean) => (
@@ -273,9 +301,48 @@ it('mounts the registered Conversation in the panel, follows open state and remo
     sessions.updateSessionSnapshot(id, (draft) => {
       draft.openState = openState
     })
+  const input = () => view.container.querySelector('[data-composer-input]')
+  return { id, view, panel, state, input, retain }
+}
+
+it('preserves the official editor and reference while panel translations appear, change and disappear', async () => {
+  // The official Conversation requires its own locale. Only the panel starts without one.
+  const panelScope = runtime.ctx.isolate('locale')
+  const { id, state, input, retain } = await renderConversation(panelScope)
+  await screen.findByText('正在连接会话…')
+  await state('open')
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
+  const editor = input()
+  const locale = new LocaleRuntime(panelScope)
+  const removeLocale = panelScope.provide('locale', locale)
+  await screen.findByRole('button', { name: 'Collapse' })
+  expect(input()).toBe(editor)
+  act(() => {
+    locale.setLocale('zh')
+  })
+  await screen.findByRole('button', { name: '收起' })
+  act(() => {
+    locale.setLocale('en')
+  })
+  await screen.findByRole('button', { name: 'Collapse' })
+  await act(async () => {
+    removeLocale()
+  })
+  await screen.findByRole('button', { name: '收起' })
+  expect(input()).toBe(editor)
+  panelScope.provide('locale', locale)
+  await screen.findByRole('button', { name: 'Collapse' })
+  expect(input()).toBe(editor)
+  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat' })
+})
+
+it('mounts the registered Conversation in the panel, follows open state and removes only its editor', async () => {
+  const { ctx, sessions } = runtime
+  const { id, state, input, panel, view } = await renderConversation()
   await screen.findByText('Connecting to session…')
   await state('open')
-  const input = () => view.container.querySelector('[data-composer-input]')
   await waitFor(() => {
     expect(input()).toBeTruthy()
   })

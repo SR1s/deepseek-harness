@@ -69,9 +69,11 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 [浮窗](src/client/panel/AgentChatView.tsx)负责标题栏操作、键盘和指针交互。[布局](src/client/panel/layout.ts)、[属性](src/client/panel/props.ts)和[样式](src/client/panel/panel.module.css)与浮窗放在同一目录。[会话内容](src/client/conversation/SessionContent.tsx)负责连接状态、重试和编辑器的挂载位置。
 
-[Client 入口](src/client.tsx)为每次安装提供一对组件。缺少服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/conversation/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
+[Client 入口](src/client.tsx)为每次安装提供一对组件。缺少必要的对话服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/conversation/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
 
-[会话引用管理](src/client/conversation/session.ts)在首次展开时获取引用。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或依赖失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
+面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
+
+[会话引用管理](src/client/conversation/session.ts)在首次展开时获取引用。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或必要的对话服务失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
 
 </details>
 
@@ -96,6 +98,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 ## 已知限制与后续工作
 
 - 工作区负责选择会话、提供重新展开入口，并自行决定是否限制同一会话同时打开多个编辑器。「打开完整会话」仅调用 `uiWorkspace.openSession`。
+- DSH `0.2.2-rc.5` 的 [Conversation](../../client/ui-conversation/src/client/apply.ts) 和 [Chat](../../client/ui-chat/src/client/apply.ts) 需要宿主在各自的作用域提供 `locale`。这两个官方插件未能启动时，面板无法显示官方输入框。
 
 <a id="dev-note"></a>
 ### 开发备注

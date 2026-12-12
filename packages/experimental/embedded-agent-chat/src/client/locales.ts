@@ -46,6 +46,13 @@ export const en: Record<keyof typeof zh, string> = {
 /** Translation limited to panel copy. */
 export type ChatText = Translate<keyof typeof zh>
 
+/**
+ * Read panel copy without a locale binding.
+ * @param key - Panel message key.
+ * @returns The built-in Chinese message.
+ */
+export const defaultText: ChatText = key => zh[key]
+
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
     embeddedAgentChat: keyof typeof zh

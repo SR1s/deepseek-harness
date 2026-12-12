@@ -4,7 +4,7 @@ import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/c
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { Context } from '@deepseek-ai/cordis'
-import { zh, type ChatText } from './locales.ts'
+import { defaultText, type ChatText } from './locales.ts'
 
 /** One mounted destination within the business container. */
 export interface Destination {
@@ -27,7 +27,7 @@ export interface Runtime {
 }
 
 /** Default for a missing Provider or an inactive Cordis installation. */
-export const unavailable: Runtime = { chat: undefined, t: key => zh[key] }
+export const unavailable: Runtime = { chat: undefined, t: defaultText }
 
 const RuntimeContext = createContext<ObservableSnapshot<Runtime>>({
   getSnapshot: () => unavailable,

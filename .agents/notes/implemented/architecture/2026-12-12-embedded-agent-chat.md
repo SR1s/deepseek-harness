@@ -18,4 +18,4 @@ Forwarding a workspace registration's render functions requires every workspace 
 
 ## Consequences
 
-The panel keeps its layout while a dependency change withdraws the old portals and references. The plugin needs the shell overlay and the official Chat contribution. [Browser coverage](../../../../apps/web/tests/embedded-agent-chat.e2e.ts) exercises independent bundles with the main view on Trajectory.
+Replacing a conversation service withdraws the old portals and references while preserving panel layout. The panel's optional locale binding updates only its text. Both private registrations read that text from the panel so the renderer can mount them without a locale namespace. The plugin needs the shell overlay and the official Chat contribution. [Browser coverage](../../../../apps/web/tests/embedded-agent-chat.e2e.ts) exercises independent bundles with the main view on Trajectory.

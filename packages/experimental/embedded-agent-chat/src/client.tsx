@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { AgentChatView } from './client/panel/AgentChatView.tsx'
 import { Conversation, ConversationOutlets } from './client/conversation/Conversation.tsx'
-import { en, zh } from './client/locales.ts'
+import { defaultText, en, zh } from './client/locales.ts'
 import { providerFor, unavailable, type ChatGeneration, type Destination, type Runtime } from './client/runtime.tsx'
 
 export { AgentChatView }
@@ -28,31 +28,32 @@ declare module '@deepseek-ai/cordis' {
 export const inject: string[] = []
 
 /**
- * Expose the component pair and bind one renderer contribution per dependency lifetime.
+ * Bind the renderer to the conversation services. Optional translations only update panel copy.
  * @param ctx - Client plugin scope.
  */
 export function apply(ctx: Context): void {
   const runtime = createSnapshotStore<Runtime>(unavailable)
   ctx.reflect.provide('embeddedAgentChat', { AgentChatProvider: providerFor(runtime), AgentChatView })
 
+  ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
+    const { slots } = scope
+    slots.inject('conversation.chat.flow', () =>
+      slots.inject('shell.overlay', () => registerConversation(scope, runtime)),
+    )
+  })
+
   ctx.inject(['locale'], (scope) => {
     const { locale } = scope
     scope.effect(() => locale.register('embeddedAgentChat', { en, zh }))
-    const translate = (): void => {
-      runtime.set({ ...runtime.getSnapshot(), t: locale.bind('embeddedAgentChat') })
+    const t = locale.bind('embeddedAgentChat')
+    const refreshText = (): void => {
+      runtime.set({ ...runtime.getSnapshot(), t })
     }
-    scope.effect(() => locale.subscribe(translate))
+    scope.effect(() => locale.subscribe(refreshText))
     scope.effect(() => () => {
-      runtime.set(unavailable)
+      runtime.set({ ...runtime.getSnapshot(), t: defaultText })
     })
-    translate()
-
-    scope.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (installed) => {
-      const { slots } = installed
-      slots.inject('conversation.chat.flow', () =>
-        slots.inject('shell.overlay', () => registerConversation(installed, runtime)),
-      )
-    })
+    refreshText()
   })
 }
 
@@ -77,22 +78,21 @@ function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
     {
       name: 'shell.overlay',
       id: 'embedded-agent-chat',
-      locale: 'embeddedAgentChat',
       children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-      inject: () => ({ hooks: { outlets } }),
+      inject: () => ({ hooks: { outlets, panel: runtime } }),
     },
     ConversationOutlets,
   )
   yield slots.register(
     {
       name: 'embeddedAgentChat.conversation',
-      locale: 'embeddedAgentChat',
+      inject: () => ({ hooks: { panel: runtime } }),
     },
     Conversation,
   )
   runtime.set({ ...runtime.getSnapshot(), chat })
   yield () => {
-    if (runtime.getSnapshot().chat === chat) runtime.set({ ...runtime.getSnapshot(), chat: undefined })
+    runtime.set({ ...runtime.getSnapshot(), chat: undefined })
     outlets.set([])
     lifetime.abort()
   }

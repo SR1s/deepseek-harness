@@ -67,9 +67,11 @@ DSH discovers the [Host declaration](src/index.ts) and builds the [Client export
 
 The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard and pointer gestures. Its [layout](src/client/panel/layout.ts), [props](src/client/panel/props.ts) and [styles](src/client/panel/panel.module.css) live beside it. The [Session content](src/client/conversation/SessionContent.tsx) owns connection feedback, retry and the editor destination.
 
-[The Client entry](src/client.tsx) publishes one component pair per installation. Missing services or a missing Provider leave an open panel in an error state. Dependencies returning reconnect an open panel. The [registered outlet](src/client/conversation/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
+[The Client entry](src/client.tsx) publishes one component pair per installation. An open panel shows an error if the Provider or a required conversation service is missing. The panel reconnects when the service returns. The [registered outlet](src/client/conversation/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
 
-[Session retention](src/client/conversation/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a dependency releases the old reference. Retry acquires a fresh reference after an open failure.
+The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
+
+[Session retention](src/client/conversation/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
 
 </details>
 
@@ -91,6 +93,7 @@ Panel interactions add no tokens and leave model request prefixes unchanged.
 ## Known Limitations and Deferred Work
 
 - The workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
+- DSH `0.2.2-rc.5` requires `locale` in the host scopes of [Conversation](../../client/ui-conversation/src/client/apply.ts) and [Chat](../../client/ui-chat/src/client/apply.ts). Without those plugins the panel cannot display the official editor.
 
 ### Dev Note
 

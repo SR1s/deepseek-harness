@@ -18,4 +18,4 @@ Status: implemented
 
 ## Consequences
 
-依赖变更时旧 Portal 和引用一起撤销，面板保留布局。插件需要 shell 浮层与官方会话视图。[浏览器测试](../../../../apps/web/tests/embedded-agent-chat.e2e.ts)验证两个独立包在主界面切换到「轨迹」时的行为。
+对话服务替换时旧 Portal 和引用一起撤销，面板保留布局。面板可选的 `locale` 服务只更新文案。两个私有插槽注册项都从面板读取文案，渲染器无需绑定国际化命名空间即可挂载它们。插件需要 shell 浮层与官方会话视图。[浏览器测试](../../../../apps/web/tests/embedded-agent-chat.e2e.ts)验证两个独立包在主界面切换到「轨迹」时的行为。
