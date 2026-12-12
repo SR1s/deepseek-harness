@@ -56,12 +56,18 @@ export function apply(ctx: Context): void {
 }
 
 type SlotKey = Parameters<SlotRegistry['inject']>[0]
+type SlotKeys = readonly [SlotKey, ...SlotKey[]]
 type SlotSetup = Parameters<SlotRegistry['inject']>[1]
 
 // Each declaration owns the next subscription, so losing any slot tears down the contribution.
-function injectSlots(slots: SlotRegistry, [first, ...rest]: readonly [SlotKey, ...SlotKey[]], setup: SlotSetup) {
-  const afterFirst = rest.reduceRight<SlotSetup>((next, key) => () => slots.inject(key, next), setup)
-  return slots.inject(first, afterFirst)
+function injectSlots(
+  slots: SlotRegistry,
+  [first, second, ...rest]: SlotKeys,
+  setup: SlotSetup,
+): ReturnType<SlotRegistry['inject']> {
+  if (second === undefined) return slots.inject(first, setup)
+
+  return slots.inject(first, () => injectSlots(slots, [second, ...rest], setup))
 }
 
 function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
