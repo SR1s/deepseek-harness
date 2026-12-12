@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Layout constraints for pointer gestures, keyboard steps and restored storage. */
 import { afterEach, expect, it, vi } from 'vitest'
-import { controls, fit, initialRect, saveRect } from '../src/client/layout.ts'
-import type { AgentChatViewProps, ResizeDirection } from '../src/client/types.ts'
+import { controls, fit, initialRect, saveRect } from '../src/client/panel/layout.ts'
+import type { AgentChatViewProps, ResizeDirection } from '../src/client/panel/props.ts'
 
 const props: AgentChatViewProps = {
   open: true, onOpenChange: vi.fn(), title: 'Title', persistenceKey: 'demo',

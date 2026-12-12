@@ -7,11 +7,11 @@ import {
   Button, IconChevronDownOutlineRegular, IconFullscreenOutlineRegular, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { ConversationTarget, Failure } from './Conversation.tsx'
+import { SessionContent } from '../conversation/SessionContent.tsx'
 import { controls, fit, initialRect, saveRect } from './layout.ts'
-import { useRuntime } from './runtime.tsx'
-import { useChatSession } from './session.ts'
-import type { AgentChatViewProps, ResizeDirection } from './types.ts'
+import { useRuntime } from '../runtime.tsx'
+import { useChatSession } from '../conversation/session.ts'
+import type { AgentChatViewProps, ResizeDirection } from './props.ts'
 import css from './panel.module.css'
 
 type Handle = 'move' | ResizeDirection
@@ -51,7 +51,7 @@ export function AgentChatView(props: AgentChatViewProps) {
   const { open, onOpenChange, sessionId, title, icon, draggable, className } = props
   const { chat, t } = useRuntime()
   const id = sessionId?.trim() ? sessionId as SessionId : undefined
-  const { result, retry } = useChatSession(chat, id, open)
+  const session = useChatSession(chat, id, open)
   const { handles, key } = controls(props)
   const [layout, setLayout] = useState(() => ({ key, rect: initialRect(props, key) }))
   if (layout.key !== key) setLayout({ key, rect: initialRect(props, key) })
@@ -91,12 +91,6 @@ export function AgentChatView(props: AgentChatViewProps) {
     }
   } : undefined
   const heading = <>{icon}<span className={css.title}>{title}</span></>
-  let body: ReactNode
-  if (!chat) body = <div className={css.status} role="alert">{t('unavailable')}</div>
-  else if (!id) body = <div className={css.status} role="status">{t('empty')}</div>
-  else if (result === 'failed') body = <Failure t={t} retry={retry} />
-  else if (!result) body = <div className={css.status} role="status">{t('loading')}</div>
-  else body = <ConversationTarget chat={chat} reference={result} retry={retry} />
 
   return (
     <div ref={area} className={css.area}>
@@ -117,7 +111,7 @@ export function AgentChatView(props: AgentChatViewProps) {
           </Tooltip>
         </header>
         {id && navigationError === id && <div role="alert">{t('navigation')}</div>}
-        {body}
+        <SessionContent chat={chat} t={t} sessionId={id} {...session} />
         {handles.map(handle => (
           <Grip key={handle} handle={handle} rect={rect} change={change} label={t(handle)} />
         ))}

@@ -1,4 +1,7 @@
-/** The Web profile discovers the Client bundle through this package's manifest. */
+/** DSH discovers Host plugins by scanning this file for the apply declaration. */
+import { apply as applyHost } from './host.ts'
 
-/** All behavior belongs to the browser plugin. */
-export function apply(): void {}
+/** Delegate the Loader entry to the Host side of this package. */
+export function apply(): void {
+  applyHost()
+}

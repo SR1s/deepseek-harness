@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useSyncExternalStore, type PropsWithChildren } from 'react'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { Context } from '@deepseek-ai/cordis'
 import { zh, type ChatText } from './locales.ts'
 

@@ -10,7 +10,8 @@ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { ConversationTarget } from '../src/client/Conversation.tsx'
+import type {} from '../src/client/conversation/Conversation.tsx'
+import { ConversationTarget } from '../src/client/conversation/SessionContent.tsx'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -68,9 +69,12 @@ async function setup() {
   return { feature, panel, connect, count, retain }
 }
 
-it('renders a controlled fallback with no provider and never invents a collapsed entry', async () => {
+it('keeps the browser service absent when only the Host entry is mounted', async () => {
   await runtime.mount(host)
   expect(runtime.ctx.get('embeddedAgentChat')).toBeUndefined()
+})
+
+it('renders a controlled fallback with no provider and never invents a collapsed entry', () => {
   const props = { title: 'Task', onOpenChange, sessionId: 'a' }
   const view = render(<plugin.AgentChatView {...props} open />)
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')

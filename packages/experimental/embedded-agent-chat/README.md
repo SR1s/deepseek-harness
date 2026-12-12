@@ -52,7 +52,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 }
 ```
 
-Give the parent a definite size. [Props](src/client/types.ts) default to a fixed 560 × 600 panel at (0, 0). Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
+Give the parent a definite size. [Props](src/client/panel/props.ts) default to a fixed 560 × 600 panel at (0, 0). Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
 
 Only interactive panels with a `persistenceKey` restore and save a rectangle. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
 
@@ -63,9 +63,13 @@ Only interactive panels with a `persistenceKey` restore and save a rectangle. Th
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-[The Client entry](src/client/index.ts) publishes one component pair per installation. Missing services or a missing Provider leave an open panel in an error state. Dependencies returning reconnect an open panel. The [registered outlet](src/client/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
+DSH discovers the [Host declaration](src/index.ts) and builds the [Client export](src/client/index.ts). They forward to [host.ts](src/host.ts) and [client.tsx](src/client.tsx). The Host needs no services. The [import test](tests/boundaries.host.spec.ts) keeps each side independent and prevents internal modules from importing either entry. Reserve `shared/` for contracts used by both sides.
 
-[Session retention](src/client/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a dependency releases the old reference. Retry acquires a fresh reference after an open failure.
+The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard and pointer gestures. Its [layout](src/client/panel/layout.ts), [props](src/client/panel/props.ts) and [styles](src/client/panel/panel.module.css) live beside it. The [Session content](src/client/conversation/SessionContent.tsx) owns connection feedback, retry and the editor destination.
+
+[The Client entry](src/client.tsx) publishes one component pair per installation. Missing services or a missing Provider leave an open panel in an error state. Dependencies returning reconnect an open panel. The [registered outlet](src/client/conversation/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
+
+[Session retention](src/client/conversation/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a dependency releases the old reference. Retry acquires a fresh reference after an open failure.
 
 </details>
 

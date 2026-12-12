@@ -2,7 +2,13 @@
 import { useEffect, useReducer, useState } from 'react'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ChatGeneration } from './runtime.tsx'
+import type { ChatGeneration } from '../runtime.tsx'
+
+declare module '@deepseek-ai/dsh-api-session-controller/client' {
+  interface SessionReferenceSourceMap {
+    embeddedAgentChat: unknown
+  }
+}
 
 interface Attempt {
   chat: ChatGeneration

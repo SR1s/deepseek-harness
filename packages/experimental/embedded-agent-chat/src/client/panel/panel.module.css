@@ -47,28 +47,6 @@
   font-weight: 600;
 }
 
-.content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.status {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  color: var(--dsw-alias-label-secondary);
-  text-align: center;
-  font-size: 14px;
-  line-height: 20px;
-}
-
 .drag,
 .grip {
   touch-action: none;

@@ -53,7 +53,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 }
 ```
 
-父容器须有明确尺寸。按[属性定义](src/client/types.ts)，默认面板固定在 (0, 0)，宽 560、高 600。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
+父容器须有明确尺寸。按[属性定义](src/client/panel/props.ts)，默认面板固定在 (0, 0)，宽 560、高 600。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
 
 只有提供 `persistenceKey` 且可拖动或缩放的面板才会读写布局。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
 
@@ -65,9 +65,13 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 <details>
 <summary>实现细节——点击展开</summary>
 
-[Client 入口](src/client/index.ts)为每次安装提供一对组件。缺少服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
+DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client/index.ts)构建浏览器插件。两者分别转接到 [host.ts](src/host.ts) 和 [client.tsx](src/client.tsx)。当前 Host 无需提供服务。[依赖方向测试](tests/boundaries.host.spec.ts)禁止两端互相引用，也禁止内部模块引用入口。只有两端都使用的契约才放在 `shared/`。
 
-[会话引用管理](src/client/session.ts)在首次展开时获取引用。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或依赖失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
+[浮窗](src/client/panel/AgentChatView.tsx)负责标题栏操作、键盘和指针交互。[布局](src/client/panel/layout.ts)、[属性](src/client/panel/props.ts)和[样式](src/client/panel/panel.module.css)与浮窗放在同一目录。[会话内容](src/client/conversation/SessionContent.tsx)负责连接状态、重试和编辑器的挂载位置。
+
+[Client 入口](src/client.tsx)为每次安装提供一对组件。缺少服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/conversation/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
+
+[会话引用管理](src/client/conversation/session.ts)在首次展开时获取引用。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或依赖失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
 
 </details>
 
