@@ -1,0 +1,104 @@
+---
+description: "在工作区浮窗中显示已有 DSH 会话，复用官方会话视图和输入框，支持移动和缩放。"
+kind: "package-bundle"
+---
+
+# @deepseek-ai/dsh-embedded-agent-chat
+
+[English](README.md) | 中文
+
+## 概述
+
+在 Web 工作区中同时查看任务和对话。业务插件选择已有会话，控制面板何时展开。即使主界面切换到「轨迹」，面板仍显示「会话」。此可选组合包不会在默认配置中增加入口。
+
+## 目录
+
+- [使用本包](#use-this-package)
+- [实现原理](#understand-the-implementation)
+- [延伸阅读](#further-exploration)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## 使用本包
+
+在 DSH `0.2.2-rc.5` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得两个组件，使独立加载的包使用同一个 Provider。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
+
+```tsx ignore-check
+const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+
+function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <AgentChatProvider>
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <button onClick={() => setOpen(true)}>Chat</button>
+        <AgentChatView
+          open={open}
+          onOpenChange={setOpen}
+          sessionId={sessionId}
+          title="Task assistant"
+          initialPosition={{ x: 24, y: 24 }}
+          initialSize={{ width: 560, height: 600 }}
+          persistenceKey="tasks.chat"
+          draggable
+          resizable={['top', 'left', 'top-left']}
+        />
+      </div>
+    </AgentChatProvider>
+  )
+}
+```
+
+父容器须有明确尺寸。按[属性定义](src/client/types.ts)，默认面板固定在 (0, 0)，宽 560、高 600。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
+
+只有提供 `persistenceKey` 且可拖动或缩放的面板才会读写布局。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
+
+-----
+
+<a id="understand-the-implementation"></a>
+## 实现原理
+
+<details>
+<summary>实现细节——点击展开</summary>
+
+[Client 入口](src/client/index.ts)为每次安装提供一对组件。缺少服务或 Provider 时，展开的面板显示错误。服务恢复后，展开的面板自动重连。[注册的渲染出口](src/client/Conversation.tsx)通过 SessionProvider 绑定引用，将官方对话投放到面板中。局部 views 插槽显式选择「会话」。
+
+[会话引用管理](src/client/session.ts)在首次展开时获取引用。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或依赖失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
+
+</details>
+
+-----
+
+<a id="further-exploration"></a>
+## 延伸阅读
+
+- [渲染器所有权](../../../.agents/notes/implemented/architecture/2026-12-12-embedded-agent-chat.zh.md)
+- [Web 集成测试](../../../apps/web/tests/embedded-agent-chat.e2e.ts)
+
+<a id="model-experience"></a>
+## 模型体验
+
+无。本插件仅展示已有会话。消息、草稿、权限和执行均由 DSH 管理。
+
+#### KV 缓存影响
+
+面板交互不增加 token，也不改变模型请求前缀。
+
+<a id="known-limitations-and-deferred-work"></a>
+## 已知限制与后续工作
+
+- 工作区负责选择会话、提供重新展开入口，并自行决定是否限制同一会话同时打开多个编辑器。「打开完整会话」仅调用 `uiWorkspace.openSession`。
+
+<a id="dev-note"></a>
+### 开发备注
+
+<details>
+<summary>维护者工作背景——点击展开</summary>
+
+本包没有独立的运行时不变量。引用计数归会话控制器，插槽所有权归渲染器。
+
+</details>

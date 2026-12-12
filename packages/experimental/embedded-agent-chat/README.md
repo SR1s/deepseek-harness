@@ -1,0 +1,98 @@
+---
+description: "Show an existing DSH session in a movable, resizable workspace panel with the official Chat view and Composer."
+kind: "package-bundle"
+---
+
+# @deepseek-ai/dsh-embedded-agent-chat
+
+English | [中文](README.zh.md)
+
+## Summary
+
+Keep a task and its conversation visible together in a Web workspace. A business plugin chooses an existing session and controls when the panel opens. The panel stays on Chat when the main view switches to Trajectory. This optional bundle adds no launcher to the default profile.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Further Exploration](#further-exploration)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+## Use this package
+
+Enable this bundle alongside the business plugin in a DSH `0.2.2-rc.5` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. Obtain both components from the service in `apply` so independent bundles use the same Provider. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
+
+```tsx ignore-check
+const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+
+function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <AgentChatProvider>
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <button onClick={() => setOpen(true)}>Chat</button>
+        <AgentChatView
+          open={open}
+          onOpenChange={setOpen}
+          sessionId={sessionId}
+          title="Task assistant"
+          initialPosition={{ x: 24, y: 24 }}
+          initialSize={{ width: 560, height: 600 }}
+          persistenceKey="tasks.chat"
+          draggable
+          resizable={['top', 'left', 'top-left']}
+        />
+      </div>
+    </AgentChatProvider>
+  )
+}
+```
+
+Give the parent a definite size. [Props](src/client/types.ts) default to a fixed 560 × 600 panel at (0, 0). Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
+
+Only interactive panels with a `persistenceKey` restore and save a rectangle. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
+
+-----
+
+## Understand the implementation
+
+<details>
+<summary>Implementation internals — click to expand</summary>
+
+[The Client entry](src/client/index.ts) publishes one component pair per installation. Missing services or a missing Provider leave an open panel in an error state. Dependencies returning reconnect an open panel. The [registered outlet](src/client/Conversation.tsx) binds the reference through SessionProvider and projects the official Conversation into the panel. The local views slot selects Chat explicitly.
+
+[Session retention](src/client/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a dependency releases the old reference. Retry acquires a fresh reference after an open failure.
+
+</details>
+
+-----
+
+## Further Exploration
+
+- [Renderer ownership](../../../.agents/notes/implemented/architecture/2026-12-12-embedded-agent-chat.md)
+- [Web integration test](../../../apps/web/tests/embedded-agent-chat.e2e.ts)
+
+## Model Experience
+
+None, as this plugin only displays an existing session whose messages, drafts, permissions and execution stay with DSH.
+
+#### KV Cache effect
+
+Panel interactions add no tokens and leave model request prefixes unchanged.
+
+## Known Limitations and Deferred Work
+
+- The workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
+
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+No independent runtime invariant is exposed. Reference counts belong to the Session Controller and slot ownership belongs to the renderer.
+
+</details>
