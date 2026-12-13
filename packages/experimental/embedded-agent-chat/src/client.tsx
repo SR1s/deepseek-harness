@@ -5,21 +5,19 @@ import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { AgentChatView } from './client/panel/AgentChatView.tsx'
+import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { defaultText, en, zh } from './client/locales.ts'
-import { providerFor, unavailable, type Runtime } from './client/runtime.tsx'
+import { unavailable, type ChatRuntime } from './client/runtime.ts'
 
-export { AgentChatView }
 export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** Both components share this Client installation's React context. */
+    /** The panel subscribes to this Client installation's Runtime. */
     embeddedAgentChat: {
-      readonly AgentChatProvider: ReturnType<typeof providerFor>
-      readonly AgentChatView: typeof AgentChatView
+      readonly AgentChatView: ReturnType<typeof agentChatViewFor>
     }
   }
 }
@@ -32,8 +30,8 @@ export const inject: string[] = []
  * @param ctx - Client plugin scope.
  */
 export function apply(ctx: Context): void {
-  const runtime = createSnapshotStore<Runtime>(unavailable)
-  ctx.reflect.provide('embeddedAgentChat', { AgentChatProvider: providerFor(runtime), AgentChatView })
+  const runtime = createSnapshotStore<ChatRuntime>(unavailable)
+  ctx.reflect.provide('embeddedAgentChat', { AgentChatView: agentChatViewFor(runtime) })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
     // Chat declares its flow only after Conversation has registered the content factory.
@@ -55,7 +53,7 @@ export function apply(ctx: Context): void {
   })
 }
 
-function* registerConversation(ctx: Context, runtime: SnapshotStore<Runtime>) {
+function* registerConversation(ctx: Context, runtime: SnapshotStore<ChatRuntime>) {
   const { slots, sessions, uiWorkspace } = ctx
   const registration = new AbortController()
   const { signal } = registration

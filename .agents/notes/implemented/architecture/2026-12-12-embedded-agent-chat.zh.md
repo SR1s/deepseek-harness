@@ -10,6 +10,8 @@ Status: implemented
 
 ## Decision
 
+每次调用 `apply` 时，插件都创建一个 `AgentChatView`，通过闭包绑定本次安装的 Runtime。工作区从 `ctx.embeddedAgentChat` 取得该组件。每个面板独立订阅快照，服务替换时组件类型保持不变。
+
 [Client 插件](../../../../packages/experimental/embedded-agent-chat/README.zh.md)在 `shell.overlay` 注册桥接组件，声明会话子插槽，不绘制界面。桥接组件挂载期间，通过本次安装的 Runtime 提供 `SessionProvider` 和获得授权的 `renderSlot`。面板在工作区内绑定会话引用并渲染子插槽。子插槽通过官方对话工厂的局部 views 插槽选择「会话」。
 
 ## Alternatives considered

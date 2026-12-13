@@ -1,7 +1,8 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useDrag } from '@use-gesture/react'
 import clsx from 'clsx'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
 import {
   Button,
@@ -12,7 +13,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
 import { controls, fit, initialRect, saveRect } from './layout.ts'
-import { useRuntime } from '../runtime.tsx'
+import type { ChatRuntime } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
 import type { AgentChatViewProps, ResizeDirection } from './props.ts'
 import css from './panel.module.css'
@@ -58,13 +59,22 @@ function Grip({
 }
 
 /**
- * Display the official Conversation inside a sized, positioned business container.
- * @param props - Controlled visibility, selection, title and layout preferences.
- * @returns The floating panel, or no DOM when collapsed.
+ * Bind the view once per installation so service changes preserve each panel's layout.
+ * @param runtime - Live conversation services and translations for this installation.
+ * @returns The controlled view exposed to workspace plugins.
  */
-export function AgentChatView(props: AgentChatViewProps) {
-  const { open, onOpenChange, sessionId, title, icon, draggable, className } = props
-  const { chat, t } = useRuntime()
+export function agentChatViewFor(runtime: ObservableSnapshot<ChatRuntime>) {
+  const subscribe = runtime.subscribe.bind(runtime)
+  const getSnapshot = runtime.getSnapshot.bind(runtime)
+
+  return function AgentChatView(props: AgentChatViewProps) {
+    const { chat, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+    return <ChatPanel {...props} chat={chat} t={t} />
+  }
+}
+
+function ChatPanel(props: AgentChatViewProps & ChatRuntime) {
+  const { open, onOpenChange, sessionId, title, icon, draggable, className, chat, t } = props
   const id = sessionId?.trim() ? (sessionId as SessionId) : undefined
   const session = useChatSession(chat, id, open)
   const { handles, key } = controls(props)

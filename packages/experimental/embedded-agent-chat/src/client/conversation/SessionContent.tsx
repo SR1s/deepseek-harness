@@ -4,13 +4,13 @@ import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/c
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ChatText } from '../locales.ts'
-import type { Runtime } from '../runtime.tsx'
+import type { ChatRuntime } from '../runtime.ts'
 import type { ConversationFeedback, ConversationRenderer } from './Conversation.tsx'
 import type { useChatSession } from './session.ts'
 import css from './conversation.module.css'
 
 type InlineProps = ConversationFeedback & { renderer: ConversationRenderer; reference: SessionReference }
-type SessionContentProps = Runtime & ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
+type SessionContentProps = ChatRuntime & ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
 
 /**
  * Present the current selection without mounting an editor for a pending reference.

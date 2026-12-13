@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
-import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react'
+import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
@@ -77,17 +77,24 @@ async function declareShell() {
   return declareChat()
 }
 
-// Keep the testing library's rerender controls while rendering the panel in a real main entry.
+// Let tests update workspace content without remounting the DSH shell.
 function renderWorkspace(panel: ReactNode, strict = false) {
-  const Content = createContext<ReactNode>(null)
+  const content = createSnapshotStore(panel)
+  const subscribe = content.subscribe.bind(content)
+  const getSnapshot = content.getSnapshot.bind(content)
   runtime.slots.register({ name: 'main', key: 'task' }, function Workspace() {
-    return useContext(Content)
+    return useSyncExternalStore(subscribe, getSnapshot)
   })
-  const shell = runtime.slots.renderSlot('root', {})
-  return render(panel, {
-    reactStrictMode: strict,
-    wrapper: ({ children }) => <Content.Provider value={children}>{shell}</Content.Provider>,
-  })
+  const view = render(runtime.slots.renderSlot('root', {}), { reactStrictMode: strict })
+  return {
+    container: view.container,
+    unmount: view.unmount,
+    rerender(next: ReactNode) {
+      act(() => {
+        content.set(next)
+      })
+    },
+  }
 }
 
 async function setup(panelScope = runtime.ctx) {
@@ -111,13 +118,11 @@ async function setup(panelScope = runtime.ctx) {
   await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
   const feature = panelScope.plugin(plugin)
   await feature.await()
-  const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+  const { AgentChatView } = ctx.embeddedAgentChat
   const retain = vi.spyOn(sessions, 'retain')
   const count = (id: SessionId) => sessions.retainInfo(id).getSnapshot().referenceCount
-  const panel = (sessionId: string | null, open = true, key = 'controlled') => (
-    <AgentChatProvider>
-      <AgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
-    </AgentChatProvider>
+  const panel = (sessionId: string | null, open = true, key?: string) => (
+    <AgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
   )
   return { feature, panel, connect, disconnect, removeChat, count, retain }
 }
@@ -127,15 +132,42 @@ it('keeps the browser service absent when only the Host entry is mounted', async
   expect(runtime.ctx.get('embeddedAgentChat')).toBeUndefined()
 })
 
-it('renders a controlled fallback with no provider and never invents a collapsed entry', () => {
+it('exposes only the bound view and shows a controlled fallback before services are ready', async () => {
+  await runtime.mount(plugin)
+  expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView'])
+  expect(plugin).not.toHaveProperty('AgentChatView')
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
   const props = { title: 'Task', onOpenChange, sessionId: 'a' }
-  const view = render(<plugin.AgentChatView {...props} open />)
+  const view = render(<AgentChatView {...props} open />)
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')
   fireEvent.click(screen.getByRole('button', { name: '收起' }))
   expect(onOpenChange).toHaveBeenCalledWith(false)
   expect(screen.getByRole('region')).toBeDefined()
-  view.rerender(<plugin.AgentChatView {...props} open={false} />)
+  view.rerender(<AgentChatView {...props} open={false} />)
   expect(view.container.childElementCount).toBe(0)
+})
+
+it('keeps panels in the same React tree bound to their own Client installations', async () => {
+  const { panel, count } = await setup()
+  const id = await runtime.sessions.add({ id: 'local', snapshot: { blank: false, openState: 'open' } })
+  const other = await SlotTestRuntime.create()
+  onTestFinished(() => other.dispose())
+  await other.mount(plugin)
+  const { AgentChatView: OtherChat } = other.ctx.embeddedAgentChat
+  const view = renderWorkspace(
+    <>
+      {panel(id)}
+      <OtherChat open sessionId={id} title="Other" onOpenChange={onOpenChange} />
+    </>,
+  )
+  await waitFor(() => {
+    expect(screen.getByRole('region', { name: 'Task' }).querySelector('[data-composer-input]')).toBeTruthy()
+  })
+  expect(screen.getByRole('region', { name: 'Other' }).textContent).toContain('对话服务暂不可用')
+  expect(count(id)).toBe(1)
+  expect(other.sessions.retainInfo(id).getSnapshot().referenceCount).toBe(0)
+  view.unmount()
+  expect(count(id)).toBe(0)
 })
 
 it('registers only while both the Chat flow and shell overlay are declared', async () => {
@@ -324,12 +356,8 @@ it('renders both plugin slots and allows navigation with no locale service or re
   ctx.provide('uiConversation', {})
   await runtime.mount(plugin)
   const id = await sessions.add({ id: 'local', snapshot: { openState: 'loading' } })
-  const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
-  renderWorkspace(
-    <AgentChatProvider>
-      <AgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />
-    </AgentChatProvider>,
-  )
+  const { AgentChatView } = ctx.embeddedAgentChat
+  renderWorkspace(<AgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />)
   await screen.findByText('正在连接会话…')
   await sessions.updateSessionSnapshot(id, (draft) => {
     draft.openState = 'error'
@@ -461,6 +489,8 @@ it('keeps Composer events in the workspace React tree across a renderer replacem
     expect(editor()).toBeTruthy()
   })
   const first = editor()!
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const region = screen.getByRole('region')
   // React capture follows the component tree even when a portal puts its DOM inside this div.
   fireEvent.click(first)
   expect(capture).toHaveBeenCalledTimes(1)
@@ -471,6 +501,8 @@ it('keeps Composer events in the workspace React tree across a renderer replacem
   await waitFor(() => {
     expect(editor()).toBeTruthy()
   })
+  expect(runtime.ctx.embeddedAgentChat.AgentChatView).toBe(AgentChatView)
+  expect(screen.getByRole('region')).toBe(region)
   expect(first.isConnected).toBe(false)
   expect(count(id)).toBe(1)
   fireEvent.click(editor()!)
@@ -544,9 +576,11 @@ it('can retry full-session navigation without changing the panel or its referenc
   expect(onOpenChange).not.toHaveBeenCalled()
 })
 
-it('persists only completed gestures, changes namespaces and ignores input in a zero-size parent', () => {
+it('persists only completed gestures, changes namespaces and ignores input in a zero-size parent', async () => {
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
   const renderPanel = (key: string) => (
-    <plugin.AgentChatView
+    <AgentChatView
       open
       title="Task"
       onOpenChange={onOpenChange}
@@ -567,7 +601,7 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
   localStorage.setItem('dsh.embedded-agent-chat.visible', JSON.stringify({ x: 14, y: 30, width: 310, height: 225 }))
-  rerender(<plugin.AgentChatView open={false} title="Task" onOpenChange={onOpenChange} />)
+  rerender(<AgentChatView open={false} title="Task" onOpenChange={onOpenChange} />)
   rerender(renderPanel('visible'))
   expect(panel.isConnected).toBe(false)
   const title = screen.getByLabelText('用方向键移动面板')

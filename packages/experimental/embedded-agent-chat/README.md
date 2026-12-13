@@ -24,30 +24,28 @@ Keep a task and its conversation visible together in a Web workspace. A business
 
 ## Use this package
 
-Enable this bundle alongside the business plugin in a DSH `0.2.2-rc.5` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. Obtain both components from the service in `apply` so independent bundles use the same Provider. Render the workspace under a DSH Slot such as `main`. The workspace can use both components without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
+Enable this bundle alongside the business plugin in a DSH `0.2.2-rc.5` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get `AgentChatView` from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
 
 ```tsx ignore-check
-const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+const { AgentChatView } = ctx.embeddedAgentChat
 
 function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
   const [open, setOpen] = useState(false)
   return (
-    <AgentChatProvider>
-      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-        <button onClick={() => setOpen(true)}>Chat</button>
-        <AgentChatView
-          open={open}
-          onOpenChange={setOpen}
-          sessionId={sessionId}
-          title="Task assistant"
-          initialPosition={{ x: 24, y: 24 }}
-          initialSize={{ width: 560, height: 600 }}
-          persistenceKey="tasks.chat"
-          draggable
-          resizable={['top', 'left', 'top-left']}
-        />
-      </div>
-    </AgentChatProvider>
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <button onClick={() => setOpen(true)}>Chat</button>
+      <AgentChatView
+        open={open}
+        onOpenChange={setOpen}
+        sessionId={sessionId}
+        title="Task assistant"
+        initialPosition={{ x: 24, y: 24 }}
+        initialSize={{ width: 560, height: 600 }}
+        persistenceKey="tasks.chat"
+        draggable
+        resizable={['top', 'left', 'top-left']}
+      />
+    </div>
   )
 }
 ```
@@ -67,9 +65,9 @@ DSH discovers the [Host declaration](src/index.ts) and builds the [Client export
 
 The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard and pointer gestures. Its [layout](src/client/panel/layout.ts), [props](src/client/panel/props.ts) and [styles](src/client/panel/panel.module.css) live beside it. The [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the editor inside the panel.
 
-[The Client entry](src/client.tsx) publishes one component pair per installation. An open panel shows an error if the Provider, renderer or a required conversation service is missing. The panel reconnects when its dependencies return.
+[The Client entry](src/client.tsx) creates one `AgentChatView` per installation. The component closes over that installation’s Runtime store. Each panel subscribes to its snapshots. When services change, React keeps the same component type and preserves the panel layout. An open panel shows an error if the renderer or a required conversation service is missing. The panel reconnects when its dependencies return.
 
-[`injectSlots`](src/client/inject-slots.ts) registers [`RendererBridge`](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. The bridge renders no UI. It supplies `SessionProvider` and the bound `renderSlot` through the plugin’s [Runtime](src/client/runtime.tsx) until the bridge unmounts or its registration ends. The panel binds its reference and renders the private Session slot in place. That slot calls the official `conversation.content` factory and selects Chat explicitly.
+[`injectSlots`](src/client/inject-slots.ts) registers [`RendererBridge`](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. The bridge renders no UI. It supplies `SessionProvider` and the bound `renderSlot` through the plugin’s [Runtime](src/client/runtime.ts) until the bridge unmounts or its registration ends. The panel binds its reference and renders the private Session slot in place. That slot calls the official `conversation.content` factory and selects Chat explicitly.
 
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 
@@ -94,7 +92,7 @@ Panel interactions add no tokens and leave model request prefixes unchanged.
 
 ## Known Limitations and Deferred Work
 
-- The panel requires the DSH renderer’s React context. A separate React root cannot supply it through `AgentChatProvider` alone. Composer events propagate through the workspace’s React components.
+- Mount the panel in the DSH renderer’s React tree. A separate React root lacks the renderer’s context. Composer events propagate through the workspace’s React components.
 - The workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
 - DSH `0.2.2-rc.5` requires `locale` in the host scopes of [Conversation](../../client/ui-conversation/src/client/apply.ts) and [Chat](../../client/ui-chat/src/client/apply.ts). Without those plugins the panel cannot display the official editor.
 

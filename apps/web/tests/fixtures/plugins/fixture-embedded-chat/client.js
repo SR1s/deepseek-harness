@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'embeddedAgentChat'],
       apply(ctx) {
-        const { AgentChatProvider, AgentChatView } = ctx.embeddedAgentChat
+        const { AgentChatView } = ctx.embeddedAgentChat
         function Workspace() {
           const [open, setOpen] = useState(true)
           const [sessionId, select] = useState(null)
@@ -57,16 +57,13 @@ window.__ModuleLoader__.load({
             }),
           )
         }
-        function Entry() {
-          return h(AgentChatProvider, null, h(Workspace))
-        }
         ctx.slots.inject('shell.overlay', () =>
           ctx.slots.register(
             {
               name: 'shell.overlay',
               id: 'workspace-fixture',
             },
-            Entry,
+            Workspace,
           ),
         )
       },
