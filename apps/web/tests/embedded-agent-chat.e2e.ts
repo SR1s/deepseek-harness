@@ -32,19 +32,48 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       const page = await newEnglishPage(browser, 900)
       await pinBrowserClock(page)
       const observed = watchConsole(page)
-      await page.goto(scaffold.authenticatedUrl)
       const workspace = page.locator('[data-workspace-fixture]')
       const panel = workspace.getByRole('region', { name: 'Task assistant' })
       const editor = panel.locator('[data-composer-input]')
       const select = workspace.getByRole('button', { name: 'Select' })
-      await panel.getByText('Select a session').waitFor()
-      await workspace.getByText('Invalid').click()
-      await panel.getByRole('button', { name: 'Retry' }).waitFor()
-      await select.click()
+      const moveHandle = panel.getByLabel('Move panel with arrow keys')
+      const openFullSession = panel.getByRole('button', { name: 'Open full session' })
+      const collapse = panel.getByRole('button', { name: 'Collapse' })
+      const tooltip = page.getByRole('tooltip')
+
+      // Select a real, persisted session while the first catalog response is still in flight.
+      const catalog = Promise.withResolvers<undefined>()
+      let requested = false
+      await page.route('**/api/session/list', async (route) => {
+        const response = await route.fetch()
+        requested = true
+        await catalog.promise
+        await route.fulfill({ response })
+      })
+      try {
+        await page.goto(scaffold.authenticatedUrl)
+        await panel.getByText('Select a session').waitFor()
+        await expect.poll(() => requested, { timeout: 15_000 }).toBe(true)
+        expect(await openFullSession.isDisabled()).toBe(true)
+        await openFullSession.hover()
+        await tooltip.getByText('Open full session').waitFor()
+        await page.mouse.move(0, 0)
+        await moveHandle.focus()
+        await page.keyboard.press('Tab')
+        expect(await collapse.evaluate(button => document.activeElement === button)).toBe(true)
+        await tooltip.getByText('Collapse').waitFor()
+
+        await select.click()
+        await panel.getByText('Select a session').waitFor({ state: 'detached' })
+        expect(await panel.getByText('Connecting to session…').isVisible()).toBe(true)
+      } finally {
+        catalog.resolve(undefined)
+        await page.unrouteAll({ behavior: 'wait' })
+      }
       await editor.waitFor()
       const reply = panel.getByText('DONE', { exact: true })
       await reply.waitFor()
-      await panel.getByRole('button', { name: 'Open full session' }).click()
+      await openFullSession.click()
       const main = page.locator('[data-slot="main.conversation"]')
       await main.locator('[data-conversation-session="embedded-session"]').waitFor()
       await main.getByRole('tab', { name: 'Trajectory' }).click()
@@ -55,12 +84,11 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       const snapshot = await captureStableAria(page, '[data-workspace-fixture] section', scaffold.workspaceCwd)
       await compareOrRefreshGolden(expected, snapshot, webSnapshotMode())
       const original = await editor.elementHandle()
-      await panel.getByRole('button', { name: 'Collapse' }).click()
+      await collapse.click()
       expect(await original!.evaluate(node => node.isConnected)).toBe(false)
       expect(await panel.count()).toBe(0)
       await workspace.getByText('Reopen').click()
       await editor.waitFor()
-      const title = panel.getByLabel('Move panel with arrow keys')
       const left = panel.getByLabel('Resize left edge')
       const geometry = async () =>
         panel.evaluate((node) => {
@@ -69,7 +97,7 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
           return [x - parent.x, y - parent.y, width, height]
         })
       expect(await geometry()).toEqual([24, 40, 540, 560])
-      await title.press('ArrowRight')
+      await moveHandle.press('ArrowRight')
       await left.press('ArrowLeft')
       expect(await geometry()).toEqual([24, 40, 550, 560])
       expect(await panel.getByLabel('Resize right edge').count()).toBe(0)
@@ -84,7 +112,7 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       }
       await drag(panel.getByLabel('Resize top left corner'), 80, 70)
       expect(await geometry()).toEqual([104, 110, 470, 490])
-      await drag(title, 220, 160)
+      await drag(moveHandle, 220, 160)
       expect(await geometry()).toEqual([130, 190, 470, 490])
       await workspace.getByText('Invalid').click()
       await panel.getByRole('button', { name: 'Retry' }).waitFor()

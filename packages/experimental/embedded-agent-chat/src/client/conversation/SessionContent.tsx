@@ -11,7 +11,7 @@ import css from './conversation.module.css'
 
 type InlineProps = ConversationFeedback & { renderer: ConversationRenderer; reference: SessionReference }
 type SessionContentProps = AgentChatDependencies &
-  ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
+  Pick<ReturnType<typeof useChatSession>, 'result' | 'retry'> & { sessionId: SessionId | undefined }
 
 /**
  * Present the current selection without mounting an editor for a pending reference.

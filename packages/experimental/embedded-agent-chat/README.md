@@ -50,9 +50,9 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 }
 ```
 
-Give the parent a definite size. [Props](src/client/panel/props.ts) default to a fixed 560 × 600 panel at (0, 0). Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
+Give the parent a definite size. [Props](src/client/panel/props.ts) default to a fixed 560 × 600 panel at (0, 0). The title is a level-two heading and names the panel for screen readers. Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
 
-Only interactive panels with a `persistenceKey` restore and save a rectangle. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
+Only interactive panels with a `persistenceKey` restore and save a rectangle. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
 
 -----
 
@@ -63,7 +63,7 @@ Only interactive panels with a `persistenceKey` restore and save a rectangle. Th
 
 DSH discovers the [Host declaration](src/index.ts) and builds the [Client export](src/client/index.ts). They forward to [host.ts](src/host.ts) and [client.tsx](src/client.tsx). The Host needs no services. The [import test](tests/boundaries.host.spec.ts) keeps each side independent and prevents internal modules from importing either entry. Reserve `shared/` for contracts used by both sides.
 
-The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard and pointer gestures. Its [layout](src/client/panel/layout.ts), [props](src/client/panel/props.ts) and [styles](src/client/panel/panel.module.css) live beside it. The [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the editor inside the panel.
+The [panel](src/client/panel/AgentChatView.tsx) handles title actions and treats a blank `sessionId` as no selection. It passes other IDs to DSH unchanged. The [floating layout](src/client/panel/floating-layout.tsx) measures the container and handles keyboard and pointer gestures. It applies [size and position limits](src/client/panel/layout.ts) and saves completed gestures. The [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the editor inside the panel.
 
 [The Client entry](src/client.tsx) creates one `AgentChatView` per installation. The component closes over the installation’s store. Each panel subscribes to the store for changes to its `AgentChatDependencies`, which include the current `runtime` and translation function `t`. When services change, React keeps the same component type and preserves the panel layout. An open panel shows an error if the renderer or a required conversation service is missing. The panel reconnects when its dependencies return.
 
@@ -71,7 +71,7 @@ The [panel](src/client/panel/AgentChatView.tsx) owns title actions and keyboard 
 
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 
-[Session retention](src/client/conversation/session.ts) starts on first open. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
+On first open, the panel waits for the initial session list before [retaining the selected session](src/client/conversation/session.ts). When the list arrives, the panel opens the current selection automatically. If the session is missing, the panel offers a retry. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
 
 </details>
 

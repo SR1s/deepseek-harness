@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -147,6 +147,24 @@ it('exposes only the bound view and shows a controlled fallback before services 
   expect(view.container.childElementCount).toBe(0)
 })
 
+it('labels each fixed or draggable panel with its own heading even when titles match', async () => {
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  render(
+    <>
+      <AgentChatView open title="Task" onOpenChange={onOpenChange} icon={<span>Icon</span>} />
+      <AgentChatView open title="Task" onOpenChange={onOpenChange} draggable />
+    </>,
+  )
+
+  const panels = screen.getAllByRole('region', { name: 'Task' })
+  expect(panels).toHaveLength(2)
+  for (const panel of panels) {
+    const heading = within(panel).getByRole('heading', { name: 'Task', level: 2 })
+    expect(document.getElementById(panel.getAttribute('aria-labelledby')!)).toBe(heading)
+  }
+})
+
 it('keeps panels in the same React tree bound to their own Client installations', async () => {
   const { panel, count } = await setup()
   const id = await runtime.sessions.add({ id: 'local', snapshot: { blank: false, openState: 'open' } })
@@ -247,6 +265,53 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
   expect(runtime.slots.spec('embeddedAgentChat.conversation')).toBeUndefined()
   expect(screen.getByRole('alert')).toBeDefined()
+})
+
+it('waits for the first catalog and acquires only the current selection once', async () => {
+  const { panel, retain, count } = await setup()
+  const { sessions } = runtime
+  const { list } = sessions
+  list.update((draft) => {
+    draft.phase = 'pending'
+  })
+  const view = renderWorkspace(panel('previous'), true)
+  expect(screen.getByRole('status').textContent).toContain('Connecting to session')
+  view.rerender(panel('selected'))
+  await sessions.add({ id: 'previous' })
+  expect(retain).not.toHaveBeenCalled()
+  const id = await sessions.add({ id: 'selected', snapshot: { openState: 'open' } })
+  act(() => {
+    list.update((draft) => {
+      draft.phase = 'ready'
+    })
+  })
+  await waitFor(() => {
+    expect(view.container.querySelector('[data-composer-input]')).toBeTruthy()
+  })
+  await sessions.add({ id: 'unrelated' })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat' })
+  view.unmount()
+  expect(count(id)).toBe(0)
+})
+
+it('stops waiting on collapse and reports a missing session only with a ready catalog', async () => {
+  const { panel, retain } = await setup()
+  const { list } = runtime.sessions
+  list.update((draft) => {
+    draft.phase = 'pending'
+  })
+  const view = renderWorkspace(panel('missing'))
+  expect(screen.queryByRole('alert')).toBeNull()
+  view.rerender(panel('missing', false))
+  act(() => {
+    list.update((draft) => {
+      draft.phase = 'ready'
+    })
+  })
+  expect(retain).not.toHaveBeenCalled()
+  view.rerender(panel('missing'))
+  await screen.findByRole('button', { name: 'Retry' })
+  expect(retain).toHaveBeenCalledTimes(1)
 })
 
 it('retains once across collapses, drops hidden selections and remounts only for the new key', async () => {
@@ -557,6 +622,24 @@ it('withdraws the renderer while the bridge is unmounted and reconnects the same
   expect(count()).toBe(1)
 })
 
+it('treats whitespace alone as no selection and uses a nonblank ID verbatim for both views', async () => {
+  const { panel, retain } = await setup()
+  const id = await runtime.sessions.add({ id: ' task ' })
+  const view = renderWorkspace(panel('   '))
+  await screen.findByText('Select a session')
+  const button = screen.getByRole('button', { name: 'Open full session' })
+  expect(button.hasAttribute('disabled')).toBe(true)
+  expect(retain).not.toHaveBeenCalled()
+
+  view.rerender(panel(id))
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(' task ', { source: 'embeddedAgentChat' })
+  fireEvent.click(button)
+  expect(openSession).toHaveBeenCalledExactlyOnceWith(' task ')
+})
+
 it('can retry full-session navigation without changing the panel or its reference', async () => {
   const { panel, retain } = await setup()
   const id = await runtime.sessions.add({ id: 'jump' })
@@ -574,6 +657,33 @@ it('can retry full-session navigation without changing the panel or its referenc
   expect(screen.queryByRole('alert')).toBeNull()
   expect(retain).toHaveBeenCalledTimes(1)
   expect(onOpenChange).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['move', 'pointerCancel', 'left', '60px'],
+  ['bottom-right', 'pointerCancel', 'width', '340px'],
+  ['move', 'lostPointerCapture', 'left', '60px'],
+] as const)('rolls back %s on %s without saving the preview', async (handle, cancel, property, preview) => {
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+  const key = 'dsh.embedded-agent-chat.cancel'
+  const saved = JSON.stringify({ x: 20, y: 30, width: 300, height: 200 })
+  localStorage.setItem(key, saved)
+  const persist = vi.spyOn(Storage.prototype, 'setItem')
+  render(<AgentChatView open onOpenChange={onOpenChange} title="Task" persistenceKey="cancel" draggable resizable />)
+  const panel = screen.getByRole('region')
+  const grip = panel.querySelector<HTMLElement>(`[data-handle="${handle}"]`)!
+  grip.setPointerCapture = vi.fn()
+  grip.hasPointerCapture = () => false
+  fireEvent.pointerDown(grip, { pointerId: 1, buttons: 1, clientX: 100, clientY: 100 })
+  fireEvent.pointerMove(grip, { pointerId: 1, buttons: 1, clientX: 140, clientY: 125 })
+  expect(panel.style[property]).toBe(preview)
+  fireEvent[cancel](grip, { pointerId: 1, buttons: 0, clientX: 140, clientY: 125 })
+  expect(panel.style).toMatchObject({ left: '20px', top: '30px', width: '300px', height: '200px' })
+  expect(persist).not.toHaveBeenCalled()
+  expect(localStorage.getItem(key)).toBe(saved)
 })
 
 it('persists only completed gestures, changes namespaces and ignores input in a zero-size parent', async () => {

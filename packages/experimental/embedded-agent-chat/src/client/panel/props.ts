@@ -12,8 +12,9 @@ export interface AgentChatViewProps {
   open: boolean
   /** A request from the title bar. The owner decides whether to collapse. */
   onOpenChange: (open: boolean) => void
-  /** Empty when no existing Session has been selected. */
+  /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
   sessionId?: string | null
+  /** Visible level-two heading and accessible name of this panel. */
   title: string
   /** Only interactive panels read and save a rectangle under this namespace. */
   persistenceKey?: string

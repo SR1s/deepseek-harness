@@ -1,62 +1,20 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useDrag } from '@use-gesture/react'
+import { useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
 import {
   Button,
   IconChevronDownOutlineRegular,
   IconFullscreenOutlineRegular,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
-import { controls, fit, initialRect, saveRect } from './layout.ts'
 import type { AgentChatDependencies } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
-import type { AgentChatViewProps, ResizeDirection } from './props.ts'
+import { Grip, useFloatingLayout } from './floating-layout.tsx'
+import type { AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'
-
-type Handle = 'move' | ResizeDirection
-
-/** Pointer capture and keyboard movement share the same gesture origin. */
-function Grip({
-  handle,
-  label,
-  rect,
-  change,
-  children,
-}: {
-  handle: Handle
-  label: string
-  rect: FloatRect
-  change: (start: FloatRect, handle: Handle, dx: number, dy: number, done: boolean) => void
-  children?: ReactNode
-}) {
-  const start = useRef(rect)
-  const bind = useDrag(({ first, last, movement: [dx, dy], event }) => {
-    if (event.type.startsWith('key')) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    if (first) start.current = rect
-    change(start.current, handle, dx, dy, last)
-  })
-  return (
-    <div
-      {...bind()}
-      className={handle === 'move' ? css.drag : css.grip}
-      data-handle={handle}
-      tabIndex={0}
-      role="group"
-      aria-label={label}
-      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-    >
-      {children}
-    </div>
-  )
-}
 
 /**
  * Bind the view once per installation so service changes preserve each panel's layout.
@@ -74,89 +32,92 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
 }
 
 function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
-  const { open, onOpenChange, sessionId, title, icon, draggable, className, runtime, t } = props
-  const id = sessionId?.trim() ? (sessionId as SessionId) : undefined
-  const session = useChatSession(runtime, id, open)
-  const { handles, key } = controls(props)
-  const [layout, setLayout] = useState(() => ({ key, rect: initialRect(props, key) }))
-  if (layout.key !== key) setLayout({ key, rect: initialRect(props, key) })
-  const [parent, setParent] = useState<Size>()
-  const area = useRef<HTMLDivElement>(null)
-  const [navigationError, setNavigationError] = useState<SessionId>()
+  const { open, onOpenChange, title, icon, draggable, className, runtime, t } = props
+  const { containerRef, panelStyle, resizeHandles, gripProps } = useFloatingLayout(props)
 
-  // Pointer and keyboard constraints need the same pixel bounds before first paint.
-  useLayoutEffect(() => {
-    const container = area.current
-    if (!container) return
-    const measure = (): void => {
-      setParent({ width: container.clientWidth, height: container.clientHeight })
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(container)
-    return () => {
-      observer.disconnect()
-    }
-  }, [open])
+  // DSH matches IDs exactly. Only blank input clears the selection.
+  const sessionId = props.sessionId?.trim() ? SessionId(props.sessionId) : undefined
+  const { result, retry } = useChatSession(runtime, sessionId, open)
+  const [failedNavigationId, setFailedNavigationId] = useState<SessionId>()
+  const titleId = useId()
 
   if (!open) return null
-  const rect = parent ? fit(layout.rect, parent, props) : layout.rect
-  const { x, y, width, height } = rect
-  const change = (start: FloatRect, handle: Handle, dx: number, dy: number, done: boolean): void => {
-    if (!parent || !parent.width || !parent.height) return
-    const next = fit(start, parent, props, handle, dx, dy)
-    setLayout({ key, rect: next })
-    if (done) saveRect(key, next)
-  }
-  const collapse = (): void => {
+
+  function collapse(): void {
     onOpenChange(false)
   }
-  const openSession =
-    runtime && id
+
+  const openFullSession =
+    runtime && sessionId
       ? (): void => {
         try {
-          runtime.uiWorkspace.openSession(id)
-          setNavigationError(undefined)
+          runtime.uiWorkspace.openSession(sessionId)
+          setFailedNavigationId(undefined)
         } catch {
-          setNavigationError(id)
+          setFailedNavigationId(sessionId)
         }
       }
       : undefined
-  const heading = (
-    <>
-      {icon}
-      <span className={css.title}>{title}</span>
-    </>
-  )
+
+  const showNavigationError = sessionId !== undefined && failedNavigationId === sessionId
 
   return (
-    <div ref={area} className={css.area}>
-      <section aria-label={title} className={clsx(css.panel, className)} style={{ left: x, top: y, width, height }}>
+    <div ref={containerRef} className={css.area}>
+      <section aria-labelledby={titleId} className={clsx(css.panel, className)} style={panelStyle}>
         <header className={css.header}>
-          {draggable ? (
-            <Grip handle="move" rect={rect} change={change} label={t('move')}>
-              {heading}
-            </Grip>
-          ) : (
-            <div className={css.heading}>{heading}</div>
-          )}
-          <Tooltip label={t('open')} portal>
-            <Button size="sm" aria-label={t('open')} disabled={!openSession} onClick={openSession}>
+          <PanelHeading draggable={draggable} moveLabel={t('move')} gripProps={gripProps}>
+            {icon}
+            <h2 id={titleId} className={css.title}>
+              {title}
+            </h2>
+          </PanelHeading>
+
+          <div className={css.actions}>
+            <HeaderAction label={t('open')} disabled={!openFullSession} onClick={openFullSession}>
               <IconFullscreenOutlineRegular size={16} />
-            </Button>
-          </Tooltip>
-          <Tooltip label={t('collapse')} portal>
-            <Button size="sm" aria-label={t('collapse')} onClick={collapse}>
+            </HeaderAction>
+            <HeaderAction label={t('collapse')} onClick={collapse}>
               <IconChevronDownOutlineRegular size={16} />
-            </Button>
-          </Tooltip>
+            </HeaderAction>
+          </div>
         </header>
-        {id && navigationError === id && <div role="alert">{t('navigation')}</div>}
-        <SessionContent runtime={runtime} t={t} sessionId={id} {...session} />
-        {handles.map(handle => (
-          <Grip key={handle} handle={handle} rect={rect} change={change} label={t(handle)} />
+
+        {showNavigationError && <div role="alert">{t('navigation')}</div>}
+        <SessionContent runtime={runtime} t={t} sessionId={sessionId} result={result} retry={retry} />
+
+        {/* Resize grips overlay the panel edges and corners. */}
+        {resizeHandles.map(handle => (
+          <Grip key={handle} handle={handle} label={t(handle)} {...gripProps} />
         ))}
       </section>
     </div>
+  )
+}
+
+type PanelHeadingProps = PropsWithChildren<{
+  draggable: AgentChatViewProps['draggable']
+  moveLabel: string
+  gripProps: ReturnType<typeof useFloatingLayout>['gripProps']
+}>
+
+function PanelHeading({ draggable, moveLabel, gripProps, children }: PanelHeadingProps) {
+  if (!draggable) return <div className={css.heading}>{children}</div>
+
+  return (
+    <Grip handle="move" label={moveLabel} {...gripProps}>
+      {children}
+    </Grip>
+  )
+}
+
+type HeaderActionProps = Pick<ComponentProps<typeof Button>, 'children' | 'disabled' | 'onClick'> & { label: string }
+
+function HeaderAction({ label, disabled, onClick, children }: HeaderActionProps) {
+  return (
+    <Tooltip label={label} portal>
+      <Button size="sm" aria-label={label} disabled={disabled} onClick={onClick}>
+        {children}
+      </Button>
+    </Tooltip>
   )
 }

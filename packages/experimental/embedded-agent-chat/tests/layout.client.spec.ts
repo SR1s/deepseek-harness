@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Layout constraints for pointer gestures, keyboard steps and restored storage. */
 import { afterEach, expect, it, vi } from 'vitest'
-import { controls, fit, initialRect, saveRect } from '../src/client/panel/layout.ts'
+import { clampRect, initialRect, layoutControls, saveRect, transformRect } from '../src/client/panel/layout.ts'
 import type { AgentChatViewProps, ResizeDirection } from '../src/client/panel/props.ts'
 
 const props: AgentChatViewProps = {
@@ -14,7 +14,7 @@ const props: AgentChatViewProps = {
   minSize: { width: 200, height: 180 },
   maxSize: { width: 520, height: 480 },
 }
-const parent = { width: 800, height: 660 }
+const containerSize = { width: 800, height: 660 }
 const start = { x: 140, y: 100, width: 460, height: 400 }
 
 afterEach(() => {
@@ -23,25 +23,14 @@ afterEach(() => {
 })
 
 it('anchors the opposite edges at every handle and constrains each size independently', () => {
-  const { handles } = controls({ ...props, resizable: true })
-  expect(handles).toHaveLength(8)
-  for (const handle of handles) {
-    const grow = fit(
-      start,
-      parent,
-      props,
-      handle,
-      handle.includes('left') ? -500 : 500,
-      handle.includes('top') ? -500 : 500,
-    )
-    const shrink = fit(
-      start,
-      parent,
-      props,
-      handle,
-      handle.includes('left') ? 500 : -500,
-      handle.includes('top') ? 500 : -500,
-    )
+  const { resizeHandles } = layoutControls({ ...props, resizable: true })
+  expect(resizeHandles).toHaveLength(8)
+  for (const handle of resizeHandles) {
+    const dx = handle.includes('left') ? -500 : 500
+    const dy = handle.includes('top') ? -500 : 500
+    const grow = transformRect({ start, handle, dx, dy }, containerSize, props)
+    const shrink = transformRect({ start, handle, dx: -dx, dy: -dy }, containerSize, props)
+
     expect(grow.width).toBe(['top', 'bottom'].includes(handle) ? 460 : 520)
     expect(grow.height).toBe(['left', 'right'].includes(handle) ? 400 : 480)
     expect(shrink.width).toBe(['top', 'bottom'].includes(handle) ? 460 : 200)
@@ -52,41 +41,59 @@ it('anchors the opposite edges at every handle and constrains each size independ
     }
   }
   const restricted: ResizeDirection[] = ['top', 'left', 'top-left']
-  expect(controls({ ...props, resizable: restricted }).handles).toEqual(restricted)
+  expect(layoutControls({ ...props, resizable: restricted }).resizeHandles).toEqual(restricted)
 })
 
 it('keeps a panel inside even a parent smaller than its minimum', () => {
-  expect(fit(start, parent, props, 'move', 900, -500)).toEqual({ ...start, x: 340, y: 0 })
-  expect(fit(start, { width: 90, height: 20 }, props)).toEqual({ x: 0, y: 0, width: 90, height: 20 })
+  expect(transformRect({ start, handle: 'move', dx: 900, dy: -500 }, containerSize, props)).toEqual({
+    ...start,
+    x: 340,
+    y: 0,
+  })
+  expect(clampRect(start, { width: 90, height: 20 }, props)).toEqual({ x: 0, y: 0, width: 90, height: 20 })
   const small = { x: 20, y: 30, width: 200, height: 180 }
-  expect(fit(small, parent, props, 'top-left', -500, -500)).toEqual({ x: 0, y: 0, width: 220, height: 210 })
-  expect(fit(start, { width: 625, height: 505 }, props, 'bottom-right', 1000, 1000)).toEqual({
+  expect(transformRect({ start: small, handle: 'top-left', dx: -500, dy: -500 }, containerSize, props)).toEqual({
+    x: 0,
+    y: 0,
+    width: 220,
+    height: 210,
+  })
+  expect(
+    transformRect({ start, handle: 'bottom-right', dx: 1000, dy: 1000 }, { width: 625, height: 505 }, props),
+  ).toEqual({
     ...start,
     width: 485,
     height: 405,
   })
 })
 
+it('caps a resize at the container even when the starting corner is outside it', () => {
+  const outside = { x: -20, y: -30, width: 280, height: 240 }
+  const bounds = { width: 350, height: 300 }
+  const rect = transformRect({ start: outside, handle: 'bottom-right', dx: 200, dy: 200 }, bounds, props)
+  expect(rect).toEqual({ x: 0, y: 0, ...bounds })
+})
+
 it('restores only coordinates and dimensions for interactive panels with a namespace', () => {
-  const { key } = controls({ ...props, draggable: true })
-  expect(key).toBeTruthy()
-  expect(initialRect(props, key)).toEqual({ x: 10, y: 12, width: 400, height: 350 })
-  expect(controls({ ...props, resizable: ['top'] }).key).toBe(key)
-  expect(controls({ ...props, resizable: [] }).key).toBeUndefined()
-  expect(controls(props).key).toBeUndefined()
-  expect(controls({ ...props, draggable: true, persistenceKey: '' }).key).toBeUndefined()
-  saveRect(key, start)
-  expect(JSON.parse(localStorage.getItem(key!)!)).toEqual(start)
-  expect(initialRect(props, key)).toEqual(start)
+  const { storageKey } = layoutControls({ ...props, draggable: true })
+  expect(storageKey).toBeTruthy()
+  expect(initialRect(props, storageKey)).toEqual({ x: 10, y: 12, width: 400, height: 350 })
+  expect(layoutControls({ ...props, resizable: ['top'] }).storageKey).toBe(storageKey)
+  expect(layoutControls({ ...props, resizable: [] }).storageKey).toBeUndefined()
+  expect(layoutControls(props).storageKey).toBeUndefined()
+  expect(layoutControls({ ...props, draggable: true, persistenceKey: '' }).storageKey).toBeUndefined()
+  saveRect(storageKey, start)
+  expect(JSON.parse(localStorage.getItem(storageKey!)!)).toEqual(start)
+  expect(initialRect(props, storageKey)).toEqual(start)
   const different = { ...props, sessionId: 'private', title: 'private' }
-  expect(initialRect(different, key)).toEqual(start)
+  expect(initialRect(different, storageKey)).toEqual(start)
   saveRect(undefined, start)
   expect(initialRect(props, undefined)).toEqual({ x: 10, y: 12, width: 400, height: 350 })
   expect(localStorage.length).toBe(1)
 })
 
 it('falls back safely for damaged data, inaccessible storage and exhausted quota', () => {
-  const key = 'bad'
+  const storageKey = 'bad'
   const fallback = initialRect(props, undefined)
   for (const raw of [
     '{',
@@ -95,8 +102,8 @@ it('falls back safely for damaged data, inaccessible storage and exhausted quota
     '{"x":0,"y":0,"width":-1,"height":100}',
     '{"x":"0","y":0,"width":1,"height":1}',
   ]) {
-    localStorage.setItem(key, raw)
-    expect(initialRect(props, key)).toEqual(fallback)
+    localStorage.setItem(storageKey, raw)
+    expect(initialRect(props, storageKey)).toEqual(fallback)
   }
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('denied')
@@ -104,8 +111,8 @@ it('falls back safely for damaged data, inaccessible storage and exhausted quota
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('quota')
   })
-  expect(initialRect(props, key)).toEqual(fallback)
+  expect(initialRect(props, storageKey)).toEqual(fallback)
   expect(() => {
-    saveRect(key, start)
+    saveRect(storageKey, start)
   }).not.toThrow()
 })

@@ -1,5 +1,6 @@
 - region "Task assistant":
-  - group "Move panel with arrow keys": Task assistant
+  - group "Move panel with arrow keys":
+    - heading "Task assistant" [level=2]
   - button "Open full session"
   - button "Collapse"
   - text: "Use the read tool twice in one assistant message: read a.txt and b.txt. Then reply with the single word DONE and stop. {{clock}}"

@@ -33,7 +33,7 @@ export function useChatSession(
   result: Attempt['result'] | undefined
   retry: () => void
 } {
-  const [revision, retry] = useReducer((n: number) => n + 1, 0)
+  const [revision, requestSession] = useReducer((n: number) => n + 1, 0)
   const [attempt, setAttempt] = useState<Attempt>()
   const result =
     attempt && attempt.runtime === runtime && attempt.id === id && attempt.revision === revision
@@ -44,6 +44,15 @@ export function useChatSession(
   useEffect(() => {
     setAttempt(undefined)
     if (!runtime || !id || !retain || runtime.signal.aborted) return
+
+    // React removes this subscription before the next effect retains the session and updates the list.
+    const { list } = runtime.sessions
+    if (list.getSnapshot().phase === 'pending') {
+      return list.subscribe(function resumeWhenCatalogReady() {
+        if (list.getSnapshot().phase === 'ready') requestSession()
+      })
+    }
+
     let reference: SessionReference
     try {
       reference = runtime.sessions.retain(id, { source: 'embeddedAgentChat' })
@@ -72,5 +81,5 @@ export function useChatSession(
     return release
   }, [runtime, id, retain, revision])
 
-  return { result, retry }
+  return { result, retry: requestSession }
 }
