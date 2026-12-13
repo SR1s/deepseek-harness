@@ -9,7 +9,7 @@ import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { defaultText, en, zh } from './client/locales.ts'
-import { unavailable, type ChatViewSnapshot } from './client/runtime.ts'
+import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
 export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
 
@@ -30,7 +30,7 @@ export const inject: string[] = []
  * @param ctx - Client plugin scope.
  */
 export function apply(ctx: Context): void {
-  const store = createSnapshotStore<ChatViewSnapshot>(unavailable)
+  const store = createSnapshotStore<AgentChatDependencies>(unavailable)
   ctx.reflect.provide('embeddedAgentChat', { AgentChatView: agentChatViewFor(store) })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
@@ -53,7 +53,7 @@ export function apply(ctx: Context): void {
   })
 }
 
-function* registerConversation(ctx: Context, store: SnapshotStore<ChatViewSnapshot>) {
+function* registerConversation(ctx: Context, store: SnapshotStore<AgentChatDependencies>) {
   const { slots, sessions, uiWorkspace } = ctx
   const registration = new AbortController()
   const { signal } = registration

@@ -11,10 +11,10 @@ export interface ChatRuntime extends Pick<Context, 'sessions' | 'uiWorkspace'> {
 }
 
 /** Translations can change independently of the current runtime. */
-export interface ChatViewSnapshot {
+export interface AgentChatDependencies {
   runtime: ChatRuntime | undefined
   t: ChatText
 }
 
 /** Initial snapshot while the renderer and conversation services become available. */
-export const unavailable: ChatViewSnapshot = { runtime: undefined, t: defaultText }
+export const unavailable: AgentChatDependencies = { runtime: undefined, t: defaultText }

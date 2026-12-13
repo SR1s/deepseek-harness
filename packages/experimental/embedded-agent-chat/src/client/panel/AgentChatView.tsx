@@ -13,7 +13,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
 import { controls, fit, initialRect, saveRect } from './layout.ts'
-import type { ChatViewSnapshot } from '../runtime.ts'
+import type { AgentChatDependencies } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
 import type { AgentChatViewProps, ResizeDirection } from './props.ts'
 import css from './panel.module.css'
@@ -63,7 +63,7 @@ function Grip({
  * @param store - Publishes runtime replacements and translation changes for this installation.
  * @returns The controlled view exposed to workspace plugins.
  */
-export function agentChatViewFor(store: ObservableSnapshot<ChatViewSnapshot>) {
+export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies>) {
   const subscribe = store.subscribe.bind(store)
   const getSnapshot = store.getSnapshot.bind(store)
 
@@ -73,7 +73,7 @@ export function agentChatViewFor(store: ObservableSnapshot<ChatViewSnapshot>) {
   }
 }
 
-function ChatPanel(props: AgentChatViewProps & ChatViewSnapshot) {
+function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const { open, onOpenChange, sessionId, title, icon, draggable, className, runtime, t } = props
   const id = sessionId?.trim() ? (sessionId as SessionId) : undefined
   const session = useChatSession(runtime, id, open)
