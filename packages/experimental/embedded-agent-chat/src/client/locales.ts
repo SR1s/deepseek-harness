@@ -1,8 +1,11 @@
 /** Panel chrome and recovery messages. The Conversation owns its own copy. */
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
 
 /** Chinese is also available before the Client locale service is installed. */
-export const zh = {
+const zh = {
   open: '打开完整会话',
   collapse: '收起',
   move: '用方向键移动面板',
@@ -23,7 +26,7 @@ export const zh = {
 }
 
 /** English fallback for other Client locales. */
-export const en: Record<keyof typeof zh, string> = {
+const en: Record<keyof typeof zh, string> = {
   open: 'Open full session',
   collapse: 'Collapse',
   move: 'Move panel with arrow keys',
@@ -52,6 +55,28 @@ export type ChatText = Translate<keyof typeof zh>
  * @returns The built-in Chinese message.
  */
 export const defaultText: ChatText = key => zh[key]
+
+/**
+ * Follow the Client locale and restore the built-in text when the binding ends.
+ * @param scope - Cordis scope with the locale service.
+ * @param store - Panel dependencies for this plugin installation.
+ */
+export function bindChatText<T extends { t: ChatText }>(scope: Context, store: SnapshotStore<T>): void {
+  const { locale } = scope
+  scope.effect(() => locale.register('embeddedAgentChat', { en, zh }))
+  const t = locale.bind('embeddedAgentChat')
+
+  // The translator keeps its identity across language changes, so publish a fresh snapshot.
+  function refreshText(): void {
+    store.set({ ...store.getSnapshot(), t })
+  }
+
+  scope.effect(() => locale.subscribe(refreshText))
+  scope.effect(() => () => {
+    store.set({ ...store.getSnapshot(), t: defaultText })
+  })
+  refreshText()
+}
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {

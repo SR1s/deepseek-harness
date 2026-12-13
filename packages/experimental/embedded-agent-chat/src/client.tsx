@@ -1,6 +1,5 @@
 /** Browser entry. Cordis owns the service, dependent registrations and their cleanup. */
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
@@ -8,7 +7,7 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
-import { defaultText, en, zh } from './client/locales.ts'
+import { bindChatText } from './client/locales.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
 export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
@@ -39,17 +38,7 @@ export function apply(ctx: Context): void {
   })
 
   ctx.inject(['locale'], (scope) => {
-    const { locale } = scope
-    scope.effect(() => locale.register('embeddedAgentChat', { en, zh }))
-    const t = locale.bind('embeddedAgentChat')
-    const refreshText = (): void => {
-      store.set({ ...store.getSnapshot(), t })
-    }
-    scope.effect(() => locale.subscribe(refreshText))
-    scope.effect(() => () => {
-      store.set({ ...store.getSnapshot(), t: defaultText })
-    })
-    refreshText()
+    bindChatText(scope, store)
   })
 }
 
