@@ -10,7 +10,7 @@ A workspace can host an editor without owning a Session-scoped slot. The rendere
 
 ## Decision
 
-Each call to `apply` creates one `AgentChatView` that closes over the installation’s Runtime store. Workspaces get this component from `ctx.embeddedAgentChat`. Each panel subscribes to snapshots independently, so service replacements preserve component identity.
+Each call to `apply` creates one `AgentChatView` that closes over the installation’s store. Workspaces get this component from `ctx.embeddedAgentChat`. Each panel subscribes to snapshots independently. Replacing the runtime updates the snapshot and preserves component identity.
 
 The [Client plugin](../../../../packages/experimental/embedded-agent-chat/README.md) registers a bridge in `shell.overlay` that declares a Session child and renders no UI. While mounted, it shares its `SessionProvider` and authorized `renderSlot` through the installation’s Runtime. The panel binds its Session reference and renders the child in the workspace. The child selects Chat through the official Conversation factory’s local views slot.
 

@@ -4,21 +4,21 @@ import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/c
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ChatText } from '../locales.ts'
-import type { ChatRuntime } from '../runtime.ts'
+import type { ChatViewSnapshot } from '../runtime.ts'
 import type { ConversationFeedback, ConversationRenderer } from './Conversation.tsx'
 import type { useChatSession } from './session.ts'
 import css from './conversation.module.css'
 
 type InlineProps = ConversationFeedback & { renderer: ConversationRenderer; reference: SessionReference }
-type SessionContentProps = ChatRuntime & ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
+type SessionContentProps = ChatViewSnapshot & ReturnType<typeof useChatSession> & { sessionId: SessionId | undefined }
 
 /**
  * Present the current selection without mounting an editor for a pending reference.
  * @param props - Installed capabilities, selection and acquisition result.
  * @returns The current status or the official Conversation bound to the ready reference.
  */
-export function SessionContent({ chat, t, sessionId, result, retry }: SessionContentProps) {
-  if (!chat)
+export function SessionContent({ runtime, t, sessionId, result, retry }: SessionContentProps) {
+  if (!runtime)
     return (
       <div className={css.status} role="alert">
         {t('unavailable')}
@@ -35,7 +35,7 @@ export function SessionContent({ chat, t, sessionId, result, retry }: SessionCon
   return (
     <div className={css.content}>
       <ErrorBoundary fallback={<Failure t={t} retry={retry} />} resetKeys={[result]}>
-        <InlineConversation renderer={chat.renderer} reference={result} t={t} retry={retry} />
+        <InlineConversation renderer={runtime.renderer} reference={result} t={t} retry={retry} />
       </ErrorBoundary>
     </div>
   )

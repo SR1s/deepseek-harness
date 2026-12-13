@@ -9,13 +9,13 @@ import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { defaultText, en, zh } from './client/locales.ts'
-import { unavailable, type ChatRuntime } from './client/runtime.ts'
+import { unavailable, type ChatViewSnapshot } from './client/runtime.ts'
 
 export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** The panel subscribes to this Client installation's Runtime. */
+    /** The panel subscribes to this installation's runtime and translations. */
     embeddedAgentChat: {
       readonly AgentChatView: ReturnType<typeof agentChatViewFor>
     }
@@ -30,12 +30,12 @@ export const inject: string[] = []
  * @param ctx - Client plugin scope.
  */
 export function apply(ctx: Context): void {
-  const runtime = createSnapshotStore<ChatRuntime>(unavailable)
-  ctx.reflect.provide('embeddedAgentChat', { AgentChatView: agentChatViewFor(runtime) })
+  const store = createSnapshotStore<ChatViewSnapshot>(unavailable)
+  ctx.reflect.provide('embeddedAgentChat', { AgentChatView: agentChatViewFor(store) })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
     // Chat declares its flow only after Conversation has registered the content factory.
-    injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, runtime))
+    injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, store))
   })
 
   ctx.inject(['locale'], (scope) => {
@@ -43,30 +43,30 @@ export function apply(ctx: Context): void {
     scope.effect(() => locale.register('embeddedAgentChat', { en, zh }))
     const t = locale.bind('embeddedAgentChat')
     const refreshText = (): void => {
-      runtime.set({ ...runtime.getSnapshot(), t })
+      store.set({ ...store.getSnapshot(), t })
     }
     scope.effect(() => locale.subscribe(refreshText))
     scope.effect(() => () => {
-      runtime.set({ ...runtime.getSnapshot(), t: defaultText })
+      store.set({ ...store.getSnapshot(), t: defaultText })
     })
     refreshText()
   })
 }
 
-function* registerConversation(ctx: Context, runtime: SnapshotStore<ChatRuntime>) {
+function* registerConversation(ctx: Context, store: SnapshotStore<ChatViewSnapshot>) {
   const { slots, sessions, uiWorkspace } = ctx
   const registration = new AbortController()
   const { signal } = registration
 
   function connect(renderer: ConversationRenderer) {
     if (signal.aborted) return
-    const chat = { sessions, uiWorkspace, signal, renderer }
+    const runtime = { sessions, uiWorkspace, signal, renderer }
     function disconnect() {
       signal.removeEventListener('abort', disconnect)
-      if (runtime.getSnapshot().chat === chat) runtime.set({ ...runtime.getSnapshot(), chat: undefined })
+      if (store.getSnapshot().runtime === runtime) store.set({ ...store.getSnapshot(), runtime: undefined })
     }
     signal.addEventListener('abort', disconnect)
-    runtime.set({ ...runtime.getSnapshot(), chat })
+    store.set({ ...store.getSnapshot(), runtime })
     return disconnect
   }
 

@@ -2,7 +2,7 @@
 import { useEffect, useReducer, useState } from 'react'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ChatGeneration } from '../runtime.ts'
+import type { ChatRuntime } from '../runtime.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -11,7 +11,7 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 }
 
 interface Attempt {
-  chat: ChatGeneration
+  runtime: ChatRuntime
   id: SessionId
   revision: number
   result: SessionReference | 'failed'
@@ -20,13 +20,13 @@ interface Attempt {
 /**
  * Keep an opened Session across collapses. A close during initial loading
  * cancels the unfinished acquisition, including its independent ready waiter.
- * @param chat - Current Cordis generation.
+ * @param runtime - Runtime for the current service generation, if available.
  * @param id - Selected Session.
  * @param open - Controlled visibility.
  * @returns Only the result owned by this selection and retry.
  */
 export function useChatSession(
-  chat: ChatGeneration | undefined,
+  runtime: ChatRuntime | undefined,
   id: SessionId | undefined,
   open: boolean,
 ): {
@@ -36,39 +36,41 @@ export function useChatSession(
   const [revision, retry] = useReducer((n: number) => n + 1, 0)
   const [attempt, setAttempt] = useState<Attempt>()
   const result =
-    attempt && attempt.chat === chat && attempt.id === id && attempt.revision === revision ? attempt.result : undefined
+    attempt && attempt.runtime === runtime && attempt.id === id && attempt.revision === revision
+      ? attempt.result
+      : undefined
   const retain = open || (result !== undefined && result !== 'failed')
 
   useEffect(() => {
     setAttempt(undefined)
-    if (!chat || !id || !retain || chat.signal.aborted) return
+    if (!runtime || !id || !retain || runtime.signal.aborted) return
     let reference: SessionReference
     try {
-      reference = chat.sessions.retain(id, { source: 'embeddedAgentChat' })
+      reference = runtime.sessions.retain(id, { source: 'embeddedAgentChat' })
     } catch {
-      setAttempt({ chat, id, revision, result: 'failed' })
+      setAttempt({ runtime, id, revision, result: 'failed' })
       return
     }
     let live = true
     const release = (): void => {
       if (!live) return
       live = false
-      chat.signal.removeEventListener('abort', release)
+      runtime.signal.removeEventListener('abort', release)
       reference.release()
     }
-    chat.signal.addEventListener('abort', release)
+    runtime.signal.addEventListener('abort', release)
     const settle = (binding?: SessionReference['binding']): void => {
       if (!live) return
       // A remote open failure can settle ready with an error snapshot.
       const failed = !binding || binding.session.getSnapshot().openState === 'error'
       if (failed) release()
-      setAttempt({ chat, id, revision, result: failed ? 'failed' : reference })
+      setAttempt({ runtime, id, revision, result: failed ? 'failed' : reference })
     }
     void reference.ready.then(settle, () => {
       settle()
     })
     return release
-  }, [chat, id, retain, revision])
+  }, [runtime, id, retain, revision])
 
   return { result, retry }
 }

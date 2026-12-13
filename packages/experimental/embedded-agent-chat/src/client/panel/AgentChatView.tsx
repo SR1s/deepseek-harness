@@ -13,7 +13,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
 import { controls, fit, initialRect, saveRect } from './layout.ts'
-import type { ChatRuntime } from '../runtime.ts'
+import type { ChatViewSnapshot } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
 import type { AgentChatViewProps, ResizeDirection } from './props.ts'
 import css from './panel.module.css'
@@ -60,23 +60,23 @@ function Grip({
 
 /**
  * Bind the view once per installation so service changes preserve each panel's layout.
- * @param runtime - Live conversation services and translations for this installation.
+ * @param store - Publishes runtime replacements and translation changes for this installation.
  * @returns The controlled view exposed to workspace plugins.
  */
-export function agentChatViewFor(runtime: ObservableSnapshot<ChatRuntime>) {
-  const subscribe = runtime.subscribe.bind(runtime)
-  const getSnapshot = runtime.getSnapshot.bind(runtime)
+export function agentChatViewFor(store: ObservableSnapshot<ChatViewSnapshot>) {
+  const subscribe = store.subscribe.bind(store)
+  const getSnapshot = store.getSnapshot.bind(store)
 
   return function AgentChatView(props: AgentChatViewProps) {
-    const { chat, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-    return <ChatPanel {...props} chat={chat} t={t} />
+    const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+    return <ChatPanel {...props} runtime={runtime} t={t} />
   }
 }
 
-function ChatPanel(props: AgentChatViewProps & ChatRuntime) {
-  const { open, onOpenChange, sessionId, title, icon, draggable, className, chat, t } = props
+function ChatPanel(props: AgentChatViewProps & ChatViewSnapshot) {
+  const { open, onOpenChange, sessionId, title, icon, draggable, className, runtime, t } = props
   const id = sessionId?.trim() ? (sessionId as SessionId) : undefined
-  const session = useChatSession(chat, id, open)
+  const session = useChatSession(runtime, id, open)
   const { handles, key } = controls(props)
   const [layout, setLayout] = useState(() => ({ key, rect: initialRect(props, key) }))
   if (layout.key !== key) setLayout({ key, rect: initialRect(props, key) })
@@ -112,10 +112,10 @@ function ChatPanel(props: AgentChatViewProps & ChatRuntime) {
     onOpenChange(false)
   }
   const openSession =
-    chat && id
+    runtime && id
       ? (): void => {
         try {
-          chat.uiWorkspace.openSession(id)
+          runtime.uiWorkspace.openSession(id)
           setNavigationError(undefined)
         } catch {
           setNavigationError(id)
@@ -152,7 +152,7 @@ function ChatPanel(props: AgentChatViewProps & ChatRuntime) {
           </Tooltip>
         </header>
         {id && navigationError === id && <div role="alert">{t('navigation')}</div>}
-        <SessionContent chat={chat} t={t} sessionId={id} {...session} />
+        <SessionContent runtime={runtime} t={t} sessionId={id} {...session} />
         {handles.map(handle => (
           <Grip key={handle} handle={handle} rect={rect} change={change} label={t(handle)} />
         ))}
