@@ -10,11 +10,13 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
   }
 }
 
+type SessionResult = SessionReference | 'failed'
+
 interface Attempt {
   runtime: ChatRuntime
   id: SessionId
   revision: number
-  result: SessionReference | 'failed'
+  result: SessionResult
 }
 
 /**
@@ -30,56 +32,74 @@ export function useChatSession(
   id: SessionId | undefined,
   open: boolean,
 ): {
-  result: Attempt['result'] | undefined
+  result: SessionResult | undefined
   retry: () => void
 } {
-  const [revision, requestSession] = useReducer((n: number) => n + 1, 0)
+  const [revision, retry] = useReducer((n: number) => n + 1, 0)
   const [attempt, setAttempt] = useState<Attempt>()
-  const result =
-    attempt && attempt.runtime === runtime && attempt.id === id && attempt.revision === revision
-      ? attempt.result
-      : undefined
-  const retain = open || (result !== undefined && result !== 'failed')
+
+  // Hide the previous Session on the first render after a switch, before effects run.
+  const isCurrentAttempt =
+    attempt !== undefined && attempt.runtime === runtime && attempt.id === id && attempt.revision === revision
+  const result = isCurrentAttempt ? attempt.result : undefined
+
+  const hasLoadedSession = result !== undefined && result !== 'failed'
+  const shouldRetain = open || hasLoadedSession
 
   useEffect(() => {
     setAttempt(undefined)
-    if (!runtime || !id || !retain || runtime.signal.aborted) return
+    if (!runtime || !id || !shouldRetain || runtime.signal.aborted) return
 
-    // React removes this subscription before the next effect retains the session and updates the list.
+    // Wait for the first catalog. React unsubscribes before retain() updates the list.
     const { list } = runtime.sessions
     if (list.getSnapshot().phase === 'pending') {
       return list.subscribe(function resumeWhenCatalogReady() {
-        if (list.getSnapshot().phase === 'ready') requestSession()
+        if (list.getSnapshot().phase === 'ready') retry()
       })
     }
 
-    let reference: SessionReference
-    try {
-      reference = runtime.sessions.retain(id, { source: 'embeddedAgentChat' })
-    } catch {
-      setAttempt({ runtime, id, revision, result: 'failed' })
-      return
-    }
-    let live = true
-    const release = (): void => {
-      if (!live) return
-      live = false
-      runtime.signal.removeEventListener('abort', release)
-      reference.release()
-    }
-    runtime.signal.addEventListener('abort', release)
-    const settle = (binding?: SessionReference['binding']): void => {
-      if (!live) return
-      // A remote open failure can settle ready with an error snapshot.
-      const failed = !binding || binding.session.getSnapshot().openState === 'error'
-      if (failed) release()
-      setAttempt({ runtime, id, revision, result: failed ? 'failed' : reference })
-    }
-    void reference.ready.then(settle, () => {
-      settle()
+    // Bind the acquired Session to this selection and retry.
+    return acquireSession(runtime, id, function recordResult(result) {
+      setAttempt({ runtime, id, revision, result })
     })
-    return release
-  }, [runtime, id, retain, revision])
+  }, [runtime, id, shouldRetain, revision])
 
-  return { result, retry: requestSession }
+  return { result, retry }
+}
+
+/** Retain one Session until release, runtime disposal or failure. Ignore late readiness after release. */
+function acquireSession(
+  { sessions, signal }: ChatRuntime,
+  id: SessionId,
+  onResult: (result: SessionResult) => void,
+): (() => void) | undefined {
+  let reference: SessionReference
+  try {
+    reference = sessions.retain(id, { source: 'embeddedAgentChat' })
+  } catch {
+    onResult('failed')
+    return
+  }
+
+  let live = true
+  function release(): void {
+    if (!live) return
+    live = false
+    signal.removeEventListener('abort', release)
+    reference.release()
+  }
+
+  function settle(binding?: SessionReference['binding']): void {
+    if (!live) return
+    // A remote open failure can settle ready with an error snapshot.
+    const failed = !binding || binding.session.getSnapshot().openState === 'error'
+    if (failed) release()
+    onResult(failed ? 'failed' : reference)
+  }
+
+  signal.addEventListener('abort', release)
+  void reference.ready.then(settle, () => {
+    settle()
+  })
+  return release
 }
