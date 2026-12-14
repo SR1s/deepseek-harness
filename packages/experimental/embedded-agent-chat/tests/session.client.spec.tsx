@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
@@ -166,6 +167,63 @@ it('labels each fixed or draggable panel with its own heading even when titles m
     const heading = within(panel).getByRole('heading', { name: 'Task', level: 2 })
     expect(document.getElementById(panel.getAttribute('aria-labelledby')!)).toBe(heading)
   }
+})
+
+it('leaves both panels open for presses in either panel and its portals, including selections ending outside', async () => {
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const other = vi.fn()
+  const action = vi.fn()
+  const menu = createPortal(<button onClick={action}>Menu item</button>, document.body)
+  render(
+    <>
+      <AgentChatView open title="First" onOpenChange={onOpenChange} icon={menu} />
+      <AgentChatView open title="Second" onOpenChange={other} />
+    </>,
+  )
+  const item = screen.getByText('Menu item')
+  fireEvent.pointerDown(item)
+  fireEvent.click(item)
+  expect(action).toHaveBeenCalledOnce()
+  for (const heading of screen.getAllByRole('heading')) {
+    fireEvent.pointerDown(heading)
+    fireEvent.pointerMove(document.body)
+    fireEvent.pointerUp(document.body)
+    fireEvent.click(document.body)
+  }
+  expect(onOpenChange).not.toHaveBeenCalled()
+  expect(other).not.toHaveBeenCalled()
+  fireEvent.pointerDown(document.body)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  expect(other).toHaveBeenCalledExactlyOnceWith(false)
+})
+
+it('requests collapse once per outside press only while mounted and open, without consuming the click', async () => {
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const action = vi.fn()
+  const workspace = (open: boolean) => (
+    <>
+      <button onClick={action}>Workspace</button>
+      <AgentChatView open={open} title="Task" onOpenChange={onOpenChange} />
+    </>
+  )
+  const view = render(workspace(true), { reactStrictMode: true })
+  const button = screen.getByText('Workspace')
+  for (const count of [1, 2]) {
+    view.rerender(workspace(true))
+    expect(fireEvent.pointerDown(button)).toBe(true)
+    fireEvent.click(button)
+    expect(action).toHaveBeenCalledTimes(count)
+    expect(screen.getByRole('region')).toBeDefined()
+    view.rerender(workspace(false))
+    fireEvent.pointerDown(button)
+    expect(onOpenChange).toHaveBeenCalledTimes(count)
+  }
+  view.rerender(workspace(true))
+  view.unmount()
+  fireEvent.pointerDown(document.body)
+  expect(onOpenChange).toHaveBeenCalledTimes(2)
 })
 
 it('keeps panels in the same React tree bound to their own Client installations', async () => {
@@ -501,6 +559,10 @@ it('mounts the registered Conversation in the panel, follows open state and remo
     expect(input()).toBeTruthy()
   })
   const before = input()!
+  fireEvent.keyDown(before, { key: 'Escape', code: 'Escape' })
+  expect(onOpenChange).not.toHaveBeenCalled()
+  fireEvent.pointerDown(document.body)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
   view.rerender(panel(false))
   expect(before.isConnected).toBe(false)
   expect(sessions.retainInfo(id).getSnapshot().referenceCount).toBe(1)
@@ -732,6 +794,7 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   fireEvent.pointerDown(corner, { pointerId: 1, buttons: 1, clientX: 330, clientY: 250 })
   fireEvent.pointerMove(corner, { pointerId: 1, buttons: 1, clientX: 350, clientY: 265 })
   fireEvent.pointerUp(corner, { pointerId: 1, buttons: 0, clientX: 350, clientY: 265 })
+  expect(onOpenChange).not.toHaveBeenCalled()
   expect(saved()).toEqual({ x: 24, y: 30, width: 330, height: 240 })
   rerender(renderPanel('other'))
   expect(screen.getByRole('region').style.left).toBe('15px')

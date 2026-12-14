@@ -50,6 +50,8 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 }
 ```
 
+Pressing outside all chat panels requests `onOpenChange(false)` and leaves the target free to handle the click. Presses inside a panel or its React portals leave every panel open, even when a drag or selection ends outside. With focus in the Composer, the official Esc Esc shortcut stops an eligible running turn and leaves the panel open.
+
 Give the parent a definite size. [Props](src/client/panel/props.ts) default to a fixed 560 × 600 panel at (0, 0). The title is a level-two heading and names the panel for screen readers. Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
 
 Only interactive panels with a `persistenceKey` restore and save a rectangle. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.

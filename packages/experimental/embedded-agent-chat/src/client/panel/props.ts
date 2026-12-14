@@ -10,7 +10,7 @@ export type ResizeDirection =
 export interface AgentChatViewProps {
   /** Collapsing unmounts the editor and keeps an opened Session retained. */
   open: boolean
-  /** A request from the title bar. The owner decides whether to collapse. */
+  /** The title bar or a pointer press outside all panels requests collapse. The owner decides whether to collapse. */
   onOpenChange: (open: boolean) => void
   /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
   sessionId?: string | null
