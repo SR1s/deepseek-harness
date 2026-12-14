@@ -1,5 +1,5 @@
 /** Panel geometry in the positioned parent's coordinate system. */
-import { movedRect, type FloatRect, type Size } from '@deepseek-ai/dsh-client-ui-dockkit'
+import { movedRect, type FloatRect, type Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { AgentChatViewProps, ResizeDirection } from './props.ts'
 
 const directions: ResizeDirection[] = [

@@ -1,6 +1,6 @@
 /** Public inputs for a single workspace-owned panel. */
 import type { ReactNode } from 'react'
-import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 
 /** Edges and corners, relative to the panel. */
 export type ResizeDirection =

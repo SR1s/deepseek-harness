@@ -6,9 +6,9 @@ import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'v
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { SlotTestRuntime, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
+import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
@@ -115,7 +115,10 @@ async function setup(panelScope = runtime.ctx) {
     get: () => stubConfigForm().scope,
   })
   ctx.provide('shortcuts', { catalog: createSnapshotStore([]) })
-  await runtime.mount({ inject: [...conversation.inject], apply: conversation.apply })
+  await runtime.mount(
+    { inject: [...conversation.inject], apply: conversation.apply },
+    syncedConfig({ busyEnter: 'queue', maxConcurrentFileUploads: 2 }),
+  )
   const feature = panelScope.plugin(plugin)
   await feature.await()
   const { AgentChatView } = ctx.embeddedAgentChat
@@ -289,7 +292,7 @@ it('waits for the first catalog and acquires only the current selection once', a
     expect(view.container.querySelector('[data-composer-input]')).toBeTruthy()
   })
   await sessions.add({ id: 'unrelated' })
-  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat' })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat', facets: { conversation: true } })
   view.unmount()
   expect(count(id)).toBe(0)
 })
@@ -333,10 +336,12 @@ it('retains once across collapses, drops hidden selections and remounts only for
     view.rerender(panel(a, false))
     expect(screen.queryByRole('region')).toBeNull()
     expect(count(a)).toBe(1)
+    expect(runtime.sessions.retainInfo(a).getSnapshot().retainedFacets?.conversation).toBe(1)
     view.rerender(panel(a))
   }
-  expect(retain).toHaveBeenCalledExactlyOnceWith(a, { source: 'embeddedAgentChat' })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(a, { source: 'embeddedAgentChat', facets: { conversation: true } })
   view.rerender(panel(b, false))
+  expect(runtime.sessions.retainInfo(a).getSnapshot().retainedFacets?.conversation).toBeUndefined()
   expect(count(a)).toBe(0)
   expect(count(b)).toBe(0)
   view.rerender(panel(b))
@@ -477,7 +482,7 @@ it('preserves the official editor and reference while panel translations appear,
   panelScope.provide('locale', locale)
   await screen.findByRole('button', { name: 'Collapse' })
   expect(input()).toBe(editor)
-  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat' })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(id, { source: 'embeddedAgentChat', facets: { conversation: true } })
 })
 
 it('mounts the registered Conversation in the panel, follows open state and removes only its editor', async () => {
@@ -635,7 +640,7 @@ it('treats whitespace alone as no selection and uses a nonblank ID verbatim for 
   await waitFor(() => {
     expect(screen.queryByRole('status')).toBeNull()
   })
-  expect(retain).toHaveBeenCalledExactlyOnceWith(' task ', { source: 'embeddedAgentChat' })
+  expect(retain).toHaveBeenCalledExactlyOnceWith(' task ', { source: 'embeddedAgentChat', facets: { conversation: true } })
   fireEvent.click(button)
   expect(openSession).toHaveBeenCalledExactlyOnceWith(' task ')
 })

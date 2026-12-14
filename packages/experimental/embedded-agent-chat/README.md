@@ -24,7 +24,7 @@ Keep a task and its conversation visible together in a Web workspace. A business
 
 ## Use this package
 
-Enable this bundle alongside the business plugin in a DSH `0.2.2-rc.5` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get `AgentChatView` from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
+Enable this bundle alongside the business plugin in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get `AgentChatView` from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
 
 ```tsx ignore-check
 const { AgentChatView } = ctx.embeddedAgentChat
@@ -71,7 +71,7 @@ The [panel](src/client/panel/AgentChatView.tsx) handles title actions and treats
 
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 
-On first open, the panel waits for the initial session list before [retaining the selected session](src/client/conversation/session.ts). When the list arrives, the panel opens the current selection automatically. If the session is missing, the panel offers a retry. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
+The same reference requests the `conversation` facet so DSH projects the selected history for Chat. On first open, the panel waits for the initial session list before [retaining the selected session](src/client/conversation/session.ts). When the list arrives, the panel opens the current selection automatically. If the session is missing, the panel offers a retry. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
 
 </details>
 
@@ -94,7 +94,7 @@ Panel interactions add no tokens and leave model request prefixes unchanged.
 
 - Mount the panel in the DSH renderer’s React tree. A separate React root lacks the renderer’s context. Composer events propagate through the workspace’s React components.
 - The workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
-- DSH `0.2.2-rc.5` requires `locale` in the host scopes of [Conversation](../../client/ui-conversation/src/client/apply.ts) and [Chat](../../client/ui-chat/src/client/apply.ts). Without those plugins the panel cannot display the official editor.
+- DSH `0.3.0-rc.2` requires `locale` in the host scopes of [Conversation](../../client/ui-conversation/src/client/apply.ts) and [Chat](../../client/ui-chat/src/client/apply.ts). Without those plugins the panel cannot display the official editor.
 
 ### Dev Note
 

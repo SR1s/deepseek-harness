@@ -1,7 +1,7 @@
 /** The shell supplies the renderer. The workspace owns the rendered subtree. */
 import { useLayoutEffect } from 'react'
-import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ChatText } from '../locales.ts'
 import { Failure, Loading } from './SessionContent.tsx'
 
@@ -11,7 +11,7 @@ export interface ConversationFeedback {
   retry: () => void
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /** Private Session content for AgentChatView. Business plugins embed the view directly. */
     'embeddedAgentChat.conversation': {
@@ -37,6 +37,9 @@ export function RendererBridge({ SessionProvider, renderSlot, connect }: BridgeP
   return null
 }
 
+/** The workspace owns Session selection. The embedded view has no Hero picker or draft to adopt. */
+const ignoreWorkspacePick: WorkspaceSelectedHandler = () => Promise.resolve()
+
 function ChatOnly({ renderSlot }: ConversationViewsProps) {
   return renderSlot('conversation.session', { view: 'chat' })
 }
@@ -53,7 +56,7 @@ export function Conversation({ useSession, renderFactorySlot, retry, t }: Conver
   if (state !== 'open') return <Loading t={t} />
   return renderFactorySlot(
     'conversation.content',
-    { variant: 'embedded', phase: 'active', hero: false },
+    { variant: 'embedded', phase: 'active', hero: false, onWorkspaceSelected: ignoreWorkspacePick },
     {
       slots: { views: ChatOnly },
       fallback: failure,

@@ -1,5 +1,5 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
+import { useCallback, useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import {
@@ -7,7 +7,7 @@ import {
   IconChevronDownOutlineRegular,
   IconFullscreenOutlineRegular,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
 import type { AgentChatDependencies } from '../runtime.ts'
@@ -41,24 +41,20 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const [failedNavigationId, setFailedNavigationId] = useState<SessionId>()
   const titleId = useId()
 
+  const collapse = useCallback(() => onOpenChange(false), [onOpenChange])
+  const navigate = useCallback(() => {
+    if (!runtime || !sessionId) return
+    try {
+      runtime.uiWorkspace.openSession(sessionId)
+      setFailedNavigationId(undefined)
+    } catch {
+      setFailedNavigationId(sessionId)
+    }
+  }, [runtime, sessionId])
+
   if (!open) return null
 
-  function collapse(): void {
-    onOpenChange(false)
-  }
-
-  const openFullSession =
-    runtime && sessionId
-      ? (): void => {
-        try {
-          runtime.uiWorkspace.openSession(sessionId)
-          setFailedNavigationId(undefined)
-        } catch {
-          setFailedNavigationId(sessionId)
-        }
-      }
-      : undefined
-
+  const openFullSession = runtime && sessionId ? navigate : undefined
   const showNavigationError = sessionId !== undefined && failedNavigationId === sessionId
 
   return (
