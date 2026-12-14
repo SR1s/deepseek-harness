@@ -301,7 +301,9 @@ export function AppFrame({
   const main = useMemo(() => (
     <MainPanel usePanelInfo={usePanelInfo} renderSlot={renderSlot} />
   ), [usePanelInfo, renderSlot])
-  const overlays = useMemo(() => renderSlot('shell.overlay', {}), [renderSlot])
+  const overlays = useMemo(() => renderSlot('shell.overlay', {
+    rightbarFullscreen: layoutInfo.rightbarFullscreen,
+  }), [renderSlot, layoutInfo.rightbarFullscreen])
   // The leading seat serves drawers and fully hidden macOS sidebars.
   // Windows native captions keep their controls in the caption row instead.
   // AppFrame.module.css reserves clearance for the seat's rendered controls.

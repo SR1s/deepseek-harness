@@ -437,10 +437,14 @@ describe('AppFrame normal width concessions', () => {
 
 describe('AppFrame right panel presentation', () => {
   it('releases the fullscreen track with the instant marker while clearing fullscreen', () => {
-    const { frame, instance } = mountFrame()
+    const { frame, instance, slotCalls } = mountFrame()
+    const overlay = () => slotCalls.findLast(call => call.key === 'shell.overlay')?.props
+    expect(overlay()).toEqual({ rightbarFullscreen: false })
     act(() => { instance.actions.openRightbar(true, true) })
+    expect(overlay()).toEqual({ rightbarFullscreen: true })
     expect(tracks(frame)).toEqual([280, 864])
     act(() => { instance.actions.closeRightbar() })
+    expect(overlay()).toEqual({ rightbarFullscreen: false })
     expect(tracks(frame)).toEqual([280, 0])
     expect(frame.dataset.rightbarFullscreen).toBeUndefined()
     expect(frame.dataset.rightbarInstant).toBe('true')

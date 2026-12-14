@@ -103,10 +103,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * themselves. The layer itself is click-through — entries opt back into
      * pointer events — so an occupant never blocks the app underneath.
      *
+     * rightbarFullscreen follows the frame's manual and automatic fullscreen presentation.
      * This is the additive seat for a frame-wide surface of your own: a fresh
      * `id` is added beside the shipped entries instead of replacing them.
      */
-    'shell.overlay': { kind: 'list'; scope: 'root' }
+    'shell.overlay': { kind: 'list'; scope: 'root'; owner: { rightbarFullscreen?: boolean } }
     /**
      * Window-chrome seat at the frame's top-left, over every main panel.
      * Mounted for narrow drawers and collapsed macOS desktop sidebars. macOS

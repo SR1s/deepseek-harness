@@ -61,7 +61,9 @@ function declareChat() {
   )
 }
 
-async function declareShell() {
+async function declareShell(fullscreen = createSnapshotStore(false)) {
+  const subscribe = fullscreen.subscribe.bind(fullscreen)
+  const getSnapshot = fullscreen.getSnapshot.bind(fullscreen)
   await runtime.root.declare(
     {
       'shell.overlay': { kind: 'list', scope: 'root' },
@@ -70,7 +72,7 @@ async function declareShell() {
     ({ renderSlot }: PropsRenderSlots<'main' | 'shell.overlay'>) => (
       <>
         {renderSlot('main', {}, { entryKey: 'task' })}
-        {renderSlot('shell.overlay', {})}
+        {renderSlot('shell.overlay', { rightbarFullscreen: useSyncExternalStore(subscribe, getSnapshot) })}
       </>
     ),
   )
@@ -106,7 +108,8 @@ async function setup(panelScope = runtime.ctx) {
     else Reflect.deleteProperty(document, 'fonts')
   })
   installLocale()
-  const removeChat = await declareShell()
+  const fullscreen = createSnapshotStore(false)
+  const removeChat = await declareShell(fullscreen)
   const { ctx, sessions } = runtime
   const connect = () => ctx.provide('uiWorkspace', { openSession })
   const disconnect = connect()
@@ -127,7 +130,7 @@ async function setup(panelScope = runtime.ctx) {
   const panel = (sessionId: string | null, open = true, key?: string) => (
     <AgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
   )
-  return { feature, panel, connect, disconnect, removeChat, count, retain }
+  return { fullscreen, feature, panel, connect, disconnect, removeChat, count, retain }
 }
 
 it('keeps the browser service absent when only the Host entry is mounted', async () => {
@@ -735,4 +738,54 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   expect(saved()).toEqual({ x: 24, y: 30, width: 330, height: 240 })
   rerender(renderPanel('other'))
   expect(screen.getByRole('region').style.left).toBe('15px')
+})
+
+it('follows the main Session and releases the built-in chat on every fullscreen exit', async () => {
+  const { count, fullscreen } = await setup()
+  const { sessions } = runtime
+  const a = await sessions.add({ id: 'a', snapshot: { blank: false, openState: 'open' } })
+  const b = await sessions.add({ id: 'b', snapshot: { blank: false, openState: 'open' } })
+  const select = (id: SessionId) => sessions.retainFor(runtime.ctx, id, {
+    source: 'mainView', facets: { conversation: true },
+  })
+  renderWorkspace(<span>Workspace</span>, true)
+  const launcher = () => screen.queryByRole('button', { name: 'Current chat' })
+  const editor = () => document.querySelector('[data-composer-input]')
+  const enter = () => act(() => { fullscreen.set(true) })
+  const exit = () => act(() => { fullscreen.set(false) })
+  enter()
+  expect(launcher()).toBeNull()
+  exit()
+  const first = await act(async () => select(a))
+  expect(launcher()).toBeNull()
+  enter()
+  expect(count(a)).toBe(1)
+  fireEvent.click(launcher()!)
+  await waitFor(() => expect(editor()).toBeTruthy())
+  expect(count(a)).toBe(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+  expect(editor()).toBeNull()
+  expect(count(a)).toBe(2)
+  fireEvent.click(launcher()!)
+  await waitFor(() => expect(editor()).toBeTruthy())
+  act(() => {
+    select(b)
+    first.release()
+  })
+  await waitFor(() => {
+    expect(count(a)).toBe(0)
+    expect(count(b)).toBe(2)
+    expect(editor()).toBeTruthy()
+  })
+  exit()
+  expect(count(b)).toBe(1)
+  enter()
+  fireEvent.click(launcher()!)
+  await waitFor(() => expect(editor()).toBeTruthy())
+  exit()
+  expect(count(b)).toBe(1)
+  expect(launcher()).toBeNull()
+  expect(editor()).toBeNull()
+  expect(openSession).not.toHaveBeenCalled()
+  expect(screen.getByText('Workspace')).toBeTruthy()
 })

@@ -2,6 +2,7 @@
 import { useLayoutEffect } from 'react'
 import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { FullscreenChat, type FullscreenChatProps } from '../panel/FullscreenChat.tsx'
 import type { ChatText } from '../locales.ts'
 import { Failure, Loading } from './SessionContent.tsx'
 
@@ -24,17 +25,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 /** Session binding and child dispatch authorized by the mounted shell entry. */
 export type ConversationRenderer = PropsRenderSlots<'embeddedAgentChat.conversation'>
-type BridgeProps = ConversationRenderer & { connect: (renderer: ConversationRenderer) => (() => void) | undefined }
+type BridgeProps = ConversationRenderer & FullscreenChatProps & Pick<PropsRuntime<'shell.overlay'>, 'rightbarFullscreen'> & {
+  connect: (renderer: ConversationRenderer) => (() => void) | undefined
+}
 type ConversationProps = PropsRuntime<'embeddedAgentChat.conversation'> & PropsRenderFactories
 
 /**
  * Share only the renderer capabilities bound to this mounted registration.
  * @param props - Session scope, authorized child dispatch and the installation's connection callback.
- * @returns No visible overlay.
+ * @returns The built-in chat while the right sidebar covers the frame.
  */
-export function RendererBridge({ SessionProvider, renderSlot, connect }: BridgeProps) {
+export function RendererBridge({ SessionProvider, renderSlot, connect, rightbarFullscreen, ...chat }: BridgeProps) {
   useLayoutEffect(() => connect({ SessionProvider, renderSlot }), [connect, SessionProvider, renderSlot])
-  return null
+  return rightbarFullscreen ? <FullscreenChat {...chat} /> : null
 }
 
 /** The workspace owns Session selection. The embedded view has no Hero picker or draft to adopt. */

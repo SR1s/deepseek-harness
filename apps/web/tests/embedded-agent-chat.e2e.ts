@@ -1,5 +1,6 @@
 /** Exercise two separately loaded plugins and the real Conversation under the Web profile. */
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
@@ -129,6 +130,58 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       await expect.poll(geometry).toEqual([0, 190, 330, 490])
       await page.reload()
       await expect.poll(geometry).toEqual([130, 190, 470, 490])
+      expect(observed.pageErrors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  } finally {
+    await scaffold.close()
+  }
+})
+
+it('opens the main chat above a fullscreen document with only the embedded plugin installed', async () => {
+  const dir = fileURLToPath(new URL('../../../packages/experimental/embedded-agent-chat', import.meta.url))
+  const scaffold = await launchWebScaffold({ profile: { packages: [{ dir, enabled: true }] } })
+  try {
+    const source = new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url)
+    await seedSession(scaffold, await readFile(source, 'utf8'), 'fullscreen-chat')
+    await writeFile(join(scaffold.workspaceCwd, 'Review.md'), '# Workspace review')
+    const browser = await chromium.launch()
+    try {
+      const page = await newEnglishPage(browser, 800)
+      const observed = watchConsole(page)
+      await page.goto(scaffold.authenticatedUrl)
+      const group = page.getByText('Ungrouped', { exact: true })
+      const row = group.locator('../..')
+      if (await row.getAttribute('aria-expanded') !== 'true') await group.click()
+      await row.locator('..').locator('[role="treeitem"][aria-selected]').click()
+      await page.getByText('DONE', { exact: true }).waitFor()
+      await page.locator('[data-sidebar-right-expand]').click()
+      const column = page.locator('[data-rightbar-col]')
+      await column.locator('[data-sidebar-right-guide-entry="files"]').click()
+      await column.getByRole('button', { name: 'Review.md', exact: true }).click()
+      const heading = await column.getByText('Workspace review', { exact: true }).elementHandle()
+      const icon = page.getByRole('button', { name: 'Current chat', exact: true })
+      const chat = page.getByRole('region', { name: 'Current chat' })
+      const editor = chat.locator('[data-composer-input]')
+      expect(await icon.count()).toBe(0)
+      await column.locator('[data-sidebar-right-mode="fullscreen"]').click()
+      // A real click catches an overlay painted below the fullscreen document.
+      await icon.click()
+      await chat.getByText('DONE', { exact: true }).waitFor()
+      await editor.waitFor()
+      await chat.getByRole('button', { name: 'Collapse', exact: true }).click()
+      await icon.click()
+      await editor.waitFor()
+      await column.locator('[data-sidebar-right-mode="push"]').click()
+      await chat.waitFor({ state: 'detached' })
+      expect(await icon.count()).toBe(0)
+      expect(await heading!.evaluate(node => node.isConnected)).toBe(true)
+      await page.setViewportSize({ width: 750, height: 800 })
+      await icon.click()
+      await editor.waitFor()
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await chat.waitFor({ state: 'detached' })
       expect(observed.pageErrors).toEqual([])
     } finally {
       await browser.close()

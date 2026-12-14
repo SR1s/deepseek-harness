@@ -118,3 +118,26 @@
   outline: 2px solid var(--dsw-alias-link);
   outline-offset: -2px;
 }
+
+.fullscreen {
+  position: fixed;
+  /* Above the fullscreen sidebar (40), below detached DockKit panels (60). */
+  z-index: 50;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, 100% - 32px);
+  height: min(600px, 100% - 72px);
+  pointer-events: none;
+}
+
+button.launcher {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: var(--dsw-elevation-panel);
+  pointer-events: auto;
+}
