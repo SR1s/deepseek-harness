@@ -1,7 +1,7 @@
 /** Floating panel layout for pointer and keyboard gestures. */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useDrag } from '@use-gesture/react'
-import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import { clampRect, initialRect, layoutControls, saveRect, transformRect, type PanelTransform } from './layout.ts'
 import type { AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'

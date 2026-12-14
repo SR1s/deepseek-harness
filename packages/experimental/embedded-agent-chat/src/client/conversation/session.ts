@@ -75,7 +75,7 @@ function acquireSession(
 ): (() => void) | undefined {
   let reference: SessionReference
   try {
-    reference = sessions.retain(id, { source: 'embeddedAgentChat' })
+    reference = sessions.retain(id, { source: 'embeddedAgentChat', facets: { conversation: true } })
   } catch {
     onResult('failed')
     return

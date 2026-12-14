@@ -25,7 +25,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.2.2-rc.5` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得 `AgentChatView`。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
+在 DSH `0.3.0-rc.2` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得 `AgentChatView`。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
 
 ```tsx ignore-check
 const { AgentChatView } = ctx.embeddedAgentChat
@@ -73,7 +73,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
 
-首次展开时，面板会等首轮会话列表加载完成，再自动[获取当前所选会话的引用](src/client/conversation/session.ts)。如果会话不存在，面板会提示重试。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或必要的对话服务失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
+面板通过同一个引用请求 `conversation`，由 DSH 将所选会话的历史投影到 Chat。首次展开时，面板会等首轮会话列表加载完成，再自动[获取当前所选会话的引用](src/client/conversation/session.ts)。如果会话不存在，面板会提示重试。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或必要的对话服务失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
 
 </details>
 
@@ -99,7 +99,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 - 面板须挂载在 DSH 渲染器的 React 树内。独立 React 根缺少渲染器上下文。输入框事件会沿工作区的 React 组件树传播。
 - 工作区负责选择会话、提供重新展开入口，并自行决定是否限制同一会话同时打开多个编辑器。「打开完整会话」仅调用 `uiWorkspace.openSession`。
-- DSH `0.2.2-rc.5` 的 [Conversation](../../client/ui-conversation/src/client/apply.ts) 和 [Chat](../../client/ui-chat/src/client/apply.ts) 需要宿主在各自的作用域提供 `locale`。这两个官方插件未能启动时，面板无法显示官方输入框。
+- DSH `0.3.0-rc.2` 的 [Conversation](../../client/ui-conversation/src/client/apply.ts) 和 [Chat](../../client/ui-chat/src/client/apply.ts) 需要宿主在各自的作用域提供 `locale`。这两个官方插件未能启动时，面板无法显示官方输入框。
 
 <a id="dev-note"></a>
 ### 开发备注

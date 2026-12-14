@@ -1,7 +1,8 @@
 /** Panel feedback and inline Conversation for the selected Session. */
+import { useCallback } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ChatText } from '../locales.ts'
 import type { AgentChatDependencies } from '../runtime.ts'
@@ -72,10 +73,10 @@ export function Failure({ t, retry }: ConversationFeedback) {
 }
 
 function InlineConversation({ renderer: { SessionProvider, renderSlot }, reference, t, retry }: InlineProps) {
-  const failure = <Failure t={t} retry={retry} />
+  const empty = useCallback(() => <Failure t={t} retry={retry} />, [t, retry])
   return (
-    <SessionProvider session={reference} empty={() => failure}>
-      {renderSlot('embeddedAgentChat.conversation', { t, retry }, { fallback: failure })}
+    <SessionProvider session={reference} empty={empty}>
+      {renderSlot('embeddedAgentChat.conversation', { t, retry }, { fallback: empty() })}
     </SessionProvider>
   )
 }
