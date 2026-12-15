@@ -6,6 +6,7 @@ import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** Chinese is also available before the Client locale service is installed. */
 const zh = {
+  chat: '当前会话',
   open: '打开完整会话',
   collapse: '收起',
   move: '用方向键移动面板',
@@ -27,6 +28,7 @@ const zh = {
 
 /** English fallback for other Client locales. */
 const en: Record<keyof typeof zh, string> = {
+  chat: 'Current chat',
   open: 'Open full session',
   collapse: 'Collapse',
   move: 'Move panel with arrow keys',

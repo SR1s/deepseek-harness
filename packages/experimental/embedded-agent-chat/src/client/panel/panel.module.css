@@ -118,3 +118,26 @@
   outline: 2px solid var(--dsw-alias-link);
   outline-offset: -2px;
 }
+
+/* Between the fullscreen dock (40) and independent floating panes (60). */
+.fullscreen {
+  position: fixed;
+  z-index: 50;
+  right: 16px;
+  bottom: 16px;
+  width: min(480px, 100vw - 32px);
+  height: min(600px, 100dvh - 32px - var(--dsh-frame-top-clearance, 0px));
+  pointer-events: none;
+}
+
+.fullscreen .launcher {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: var(--dsw-elevation-panel);
+  pointer-events: auto;
+}
