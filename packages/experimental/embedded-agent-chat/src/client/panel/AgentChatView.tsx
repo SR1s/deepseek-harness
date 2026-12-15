@@ -1,5 +1,5 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useCallback, useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import {
@@ -31,6 +31,10 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
   }
 }
 
+// React capture follows portals. A press in any panel belongs to that panel,
+// so sibling panels ignore it too. No DOM nodes or panel instances are retained.
+const panelPresses = new WeakSet<PointerEvent>()
+
 function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const { open, onOpenChange, title, icon, draggable, className, runtime, t } = props
   const { containerRef, panelStyle, resizeHandles, gripProps } = useFloatingLayout(props)
@@ -41,7 +45,23 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const [failedNavigationId, setFailedNavigationId] = useState<SessionId>()
   const titleId = useId()
 
-  const collapse = useCallback(() => onOpenChange(false), [onOpenChange])
+  const collapse = useCallback(function collapseFromTitleBar() {
+    onOpenChange(false, 'collapse-button')
+  }, [onOpenChange])
+
+  useEffect(function listenForOutsidePresses() {
+    if (!open) return
+
+    function dismissOutside(event: PointerEvent) {
+      if (!panelPresses.has(event)) onOpenChange(false, 'outside-pointer')
+    }
+
+    document.addEventListener('pointerdown', dismissOutside)
+    return function removeOutsideListener() {
+      document.removeEventListener('pointerdown', dismissOutside)
+    }
+  }, [open, onOpenChange])
+
   const navigate = useCallback(() => {
     if (!runtime || !sessionId) return
     try {
@@ -59,7 +79,12 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
 
   return (
     <div ref={containerRef} className={css.area}>
-      <section aria-labelledby={titleId} className={clsx(css.panel, className)} style={panelStyle}>
+      <section
+        aria-labelledby={titleId}
+        className={clsx(css.panel, className)}
+        style={panelStyle}
+        onPointerDownCapture={(event) => { panelPresses.add(event.nativeEvent) }}
+      >
         <header className={css.header}>
           <PanelHeading draggable={draggable} moveLabel={t('move')} gripProps={gripProps}>
             {icon}
