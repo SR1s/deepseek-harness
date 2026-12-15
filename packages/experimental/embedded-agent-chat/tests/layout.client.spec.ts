@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Layout constraints for pointer gestures, keyboard steps and restored storage. */
 import { afterEach, expect, it, vi } from 'vitest'
-import { clampRect, initialRect, layoutControls, saveRect, transformRect } from '../src/client/panel/layout.ts'
+import { clampRect, initialRect, layoutControls, nextPreset, saveRect, transformRect } from '../src/client/panel/layout.ts'
 import type { AgentChatViewProps, ResizeDirection } from '../src/client/panel/props.ts'
 
 const props: AgentChatViewProps = {
@@ -115,4 +115,19 @@ it('falls back safely for damaged data, inaccessible storage and exhausted quota
   expect(() => {
     saveRect(storageKey, start)
   }).not.toThrow()
+})
+
+it('distributes three proportional steps inside a constrained parent and respects conflicting bounds', () => {
+  const bounds = { width: 500, height: 480 }
+  const small = nextPreset({ ...start, width: 448, height: 480 }, bounds, props)
+  const medium = nextPreset({ ...start, ...small }, bounds, props)
+  const large = nextPreset({ ...start, ...medium }, bounds, props)
+  expect([small, medium, large]).toEqual([
+    { width: 336, height: 360 },
+    { width: 392, height: 420 },
+    { width: 448, height: 480 },
+  ])
+  expect(nextPreset({ ...start, ...large }, bounds, props)).toEqual(small)
+  const tiny = { width: 120, height: 80 }
+  expect(clampRect({ ...start, ...nextPreset(start, tiny, props) }, tiny, props)).toEqual({ x: 0, y: 0, ...tiny })
 })

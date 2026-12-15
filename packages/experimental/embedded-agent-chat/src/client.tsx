@@ -10,7 +10,7 @@ import { injectSlots } from './client/inject-slots.ts'
 import { bindChatText } from './client/locales.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
-export type { AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
+export type { AgentChatViewProps, AgentChatWindow, ResizeDirection } from './client/panel/props.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

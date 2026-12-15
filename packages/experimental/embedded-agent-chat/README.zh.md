@@ -55,7 +55,11 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 父容器须有明确尺寸。按[属性定义](src/client/panel/props.ts)，默认面板固定在 (0, 0)，宽 560、高 600。面板使用二级标题，屏幕阅读器也会用该标题识别面板。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
 
-只有提供 `persistenceKey` 且可拖动或缩放的面板才会读写布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
+从 `@deepseek-ai/dsh-embedded-agent-chat/client` 导入 `AgentChatWindow` 类型。为每个面板分别创建 `useRef<AgentChatWindow>(null)`，传给 `windowRef`。面板展开且容器尺寸有效时，调用 `ref.current?.setWindow({ position: { x: 24, y: 24 }, size: { width: 420, height: 450 } })`。省略任一字段时，在边界允许的范围内保留当前显示值。若设置控件在面板外，需处理 `outside-pointer` 请求，让面板保持展开。
+
+启用任一缩放手柄后，双击标题可循环切换 Small（420 × 450）、Medium（560 × 600）和 Large（700 × 750）。切换时尽量固定靠近容器边缘的角。手动缩放后，双击会选择面积更大的下一档，超过或达到最大档时回到 Small。三档按 14∶15 适配可用空间。约束过紧时，档位可能重合，边界限制优先于宽高比。[查看窗口演示](docs/window-presets.mp4)。
+
+只有提供 `persistenceKey` 且启用了拖动、缩放或 `windowRef` 的面板才会读写布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
 
 -----
 
@@ -67,7 +71,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client/index.ts)构建浏览器插件。两者分别转接到 [host.ts](src/host.ts) 和 [client.tsx](src/client.tsx)。当前 Host 无需提供服务。[依赖方向测试](tests/boundaries.host.spec.ts)禁止两端互相引用，也禁止内部模块引用入口。只有两端都使用的契约才放在 `shared/`。
 
-[浮窗](src/client/panel/AgentChatView.tsx)处理标题栏操作。`sessionId` 缺省或只含空白时表示未选择会话，其他 ID 原样传给 DSH。[浮窗布局](src/client/panel/floating-layout.tsx)测量容器、处理键盘和指针交互，按[尺寸和位置约束](src/client/panel/layout.ts)调整面板，并在手势完成时保存布局。[会话内容](src/client/conversation/SessionContent.tsx)展示连接状态、处理重试，并在面板内直接渲染编辑器。
+[浮窗](src/client/panel/AgentChatView.tsx)处理标题栏操作。`sessionId` 缺省或只含空白时表示未选择会话，其他 ID 原样传给 DSH。[浮窗布局](src/client/panel/floating-layout.tsx)测量容器、处理键盘和指针交互，按[尺寸和位置约束](src/client/panel/layout.ts)调整面板，并在调整完成时保存布局。[会话内容](src/client/conversation/SessionContent.tsx)展示连接状态、处理重试，并在面板内直接渲染编辑器。
 
 [Client 入口](src/client.tsx)在每次安装时创建一个 `AgentChatView`，通过闭包持有本次安装的 `store`。每个面板独立订阅 `store`，从 `AgentChatDependencies` 中取得当前的 `runtime` 和翻译函数 `t`。服务替换时，组件类型保持不变，面板保留布局。缺少渲染器或必要的对话服务时，展开的面板显示错误。依赖恢复后，面板自动重连。
 
