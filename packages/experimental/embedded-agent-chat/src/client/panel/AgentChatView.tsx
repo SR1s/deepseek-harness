@@ -37,7 +37,7 @@ const panelPresses = new WeakSet<PointerEvent>()
 
 function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const { open, onOpenChange, title, icon, draggable, className, runtime, t } = props
-  const { containerRef, panelStyle, resizeHandles, gripProps } = useFloatingLayout(props)
+  const { containerRef, panelStyle, resizeHandles, gripProps, cycleSize } = useFloatingLayout(props)
 
   // DSH matches IDs exactly. Only blank input clears the selection.
   const sessionId = props.sessionId?.trim() ? SessionId(props.sessionId) : undefined
@@ -86,7 +86,7 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
         onPointerDownCapture={(event) => { panelPresses.add(event.nativeEvent) }}
       >
         <header className={css.header}>
-          <PanelHeading draggable={draggable} moveLabel={t('move')} gripProps={gripProps}>
+          <PanelHeading cycleSize={cycleSize} draggable={draggable} moveLabel={t('move')} gripProps={gripProps}>
             {icon}
             <h2 id={titleId} className={css.title}>
               {title}
@@ -117,15 +117,16 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
 
 type PanelHeadingProps = PropsWithChildren<{
   draggable: AgentChatViewProps['draggable']
+  cycleSize: (() => void) | undefined
   moveLabel: string
   gripProps: ReturnType<typeof useFloatingLayout>['gripProps']
 }>
 
-function PanelHeading({ draggable, moveLabel, gripProps, children }: PanelHeadingProps) {
-  if (!draggable) return <div className={css.heading}>{children}</div>
+function PanelHeading({ cycleSize, draggable, moveLabel, gripProps, children }: PanelHeadingProps) {
+  if (!draggable) return <div className={css.heading} onDoubleClick={cycleSize}>{children}</div>
 
   return (
-    <Grip handle="move" label={moveLabel} {...gripProps}>
+    <Grip handle="move" onDoubleClick={cycleSize} label={moveLabel} {...gripProps}>
       {children}
     </Grip>
   )

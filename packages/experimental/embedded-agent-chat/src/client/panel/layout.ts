@@ -26,7 +26,7 @@ export function layoutControls(props: AgentChatViewProps): {
   const resizeHandles =
     resizable === true ? directions : resizable ? directions.filter(edge => resizable.includes(edge)) : []
   const storageKey =
-    persistenceKey && (draggable || resizeHandles.length > 0) ? `dsh.embedded-agent-chat.${persistenceKey}` : undefined
+    persistenceKey && (props.windowRef || draggable || resizeHandles.length > 0) ? `dsh.embedded-agent-chat.${persistenceKey}` : undefined
   return { resizeHandles, storageKey }
 }
 
@@ -54,7 +54,7 @@ export function initialRect(props: AgentChatViewProps, storageKey: string | unde
 }
 
 /**
- * Persist a completed gesture without putting storage on the rendering path.
+ * Persist a completed change without putting storage on the rendering path.
  * @param storageKey - Optional layout storage key.
  * @param rect - Final position and dimensions.
  */
@@ -146,4 +146,26 @@ export function transformRect(transform: PanelTransform, containerSize: Size, pr
   const x = fromLeft ? right - width : start.x
   const y = fromTop ? bottom - height : start.y
   return placeRect({ x, y, width, height }, containerSize)
+}
+
+/**
+ * Scale the default 560 × 600 by ¾, 1 and 1¼. Distribute the steps
+ * across the feasible interval when the workspace limits that range.
+ * @param rect - Displayed panel after any manual adjustment.
+ * @param container - Workspace dimensions.
+ * @param props - Panel constraints.
+ * @returns The next size, wrapping from the largest to the smallest.
+ */
+export function nextPreset(rect: FloatRect, container: Size, props: AgentChatViewProps): Size {
+  const { minSize, maxSize } = props
+  const limit = Math.min(container.width / 14, container.height / 15,
+    (maxSize?.width ?? Infinity) / 14, (maxSize?.height ?? Infinity) / 15)
+  const minimum = Math.max((minSize?.width ?? 1) / 14, (minSize?.height ?? 1) / 15)
+  const large = Math.min(limit, Math.max(50, minimum))
+  const small = Math.min(large, Math.max(minimum, Math.min(30, large * 0.75)))
+  const medium = (small + large) / 2
+  // Compare areas so a manual resize on either axis participates in the cycle.
+  const current = Math.sqrt((rect.width * rect.height) / (14 * 15))
+  const scale = [small, medium, large].find(value => value > current + 0.001) ?? small
+  return { width: scale * 14, height: scale * 15 }
 }

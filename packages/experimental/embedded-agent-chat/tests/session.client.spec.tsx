@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
-import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { createRef, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
@@ -798,4 +798,67 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   expect(saved()).toEqual({ x: 24, y: 30, width: 330, height: 240 })
   rerender(renderPanel('other'))
   expect(screen.getByRole('region').style.left).toBe('15px')
+})
+
+it('applies settings and anchored presets without replacing the editor or retaining the Session again', async () => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1100)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(850)
+  const { retain } = await setup()
+  const id = await runtime.sessions.add({ id: 'settings', snapshot: { blank: false, openState: 'open' } })
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const ref = createRef<plugin.AgentChatWindow>()
+  const view = renderWorkspace(
+    <AgentChatView open title="Task" sessionId={id} onOpenChange={onOpenChange} windowRef={ref}
+      draggable resizable persistenceKey="task" />,
+  )
+  const editor = () => view.container.querySelector('[data-composer-input]')
+  await waitFor(() => expect(editor()).toBeTruthy())
+  const before = editor()
+  const panel = screen.getByRole('region', { name: 'Task' })
+  const title = within(panel).getByRole('heading', { name: 'Task' })
+  act(() => ref.current!.setWindow({ position: { x: 50, y: 80 } }))
+  expect(panel.style).toMatchObject({ left: '50px', top: '80px', width: '560px', height: '600px' })
+  const size = { width: 420, height: 450 }
+  act(() => ref.current!.setWindow({ size }))
+  expect(panel.style).toMatchObject({ left: '50px', top: '80px', width: '420px', height: '450px' })
+  act(() => ref.current!.setWindow({ size, position: { x: 660, y: 380 } }))
+  for (const [width, height] of [[560, 600], [700, 750], [420, 450]] as const) {
+    fireEvent.doubleClick(title)
+    const rect = { x: 1080 - width, y: 830 - height, width, height }
+    expect(panel.style).toMatchObject({
+      left: rect.x + 'px', top: rect.y + 'px', width: width + 'px', height: height + 'px',
+    })
+    expect(JSON.parse(localStorage.getItem('dsh.embedded-agent-chat.task')!)).toEqual(rect)
+    expect(editor()).toBe(before)
+  }
+  expect(retain).toHaveBeenCalledTimes(1)
+  expect(onOpenChange).not.toHaveBeenCalled()
+})
+
+it('keeps settings local and cycles from the displayed manual size only on resizable headings', async () => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(800)
+  await runtime.mount(plugin)
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const ref = createRef<plugin.AgentChatWindow>()
+  render(<>
+    <AgentChatView open title="Fixed" onOpenChange={onOpenChange} windowRef={ref} />
+    <AgentChatView open title="Other" onOpenChange={onOpenChange} resizable={['right']} />
+  </>)
+  const fixed = screen.getByRole('region', { name: 'Fixed' })
+  const other = screen.getByRole('region', { name: 'Other' })
+  act(() => {
+    ref.current!.setWindow({ size: { width: 450, height: 400 } })
+    ref.current!.setWindow({ position: { x: 900, y: -10 } })
+    ref.current!.setWindow({ position: { x: NaN, y: 30 } })
+  })
+  fireEvent.doubleClick(within(fixed).getByRole('heading'))
+  expect(fixed.style).toMatchObject({ left: '550px', top: '0px', width: '450px', height: '400px' })
+  const handle = other.querySelector('[data-handle="right"]')!
+  fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+  fireEvent.keyUp(handle, { key: 'ArrowLeft' })
+  expect(other.style.width).toBe('550px')
+  fireEvent.doubleClick(within(other).getByRole('heading'))
+  expect(other.style.width).toBe('560px')
+  expect(fixed.style.width).toBe('450px')
 })

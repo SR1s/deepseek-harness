@@ -54,7 +54,11 @@ The title bar calls `onOpenChange(false, 'collapse-button')`. Pressing outside a
 
 Give the parent a definite size. [Props](src/client/panel/props.ts) default to a fixed 560 × 600 panel at (0, 0). The title is a level-two heading and names the panel for screen readers. Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
 
-Only interactive panels with a `persistenceKey` restore and save a rectangle. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
+Pass a separate `useRef<AgentChatWindow>(null)` from React to each panel’s `windowRef`. Import the type from `@deepseek-ai/dsh-embedded-agent-chat/client`. While the panel is open and measurable, call `ref.current?.setWindow({ position: { x: 24, y: 24 }, size: { width: 420, height: 450 } })`. Omit either field to keep its displayed value within bounds. For settings outside the panel, handle `outside-pointer` so the press leaves the panel open.
+
+With any resize handle enabled, double-click the title to cycle through Small (420 × 450), Medium (560 × 600) and Large (700 × 750). The cycle keeps the nearest corner in place when possible. After a manual resize, it picks the next larger area or wraps to Small. The steps adapt to available space at 14:15. Tight constraints can merge steps or override the ratio. [Watch the window demo](docs/window-presets.mp4).
+
+With a `persistenceKey`, panels restore and save a rectangle when dragging, resizing or `windowRef` is enabled. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
 
 -----
 
@@ -65,7 +69,7 @@ Only interactive panels with a `persistenceKey` restore and save a rectangle. If
 
 DSH discovers the [Host declaration](src/index.ts) and builds the [Client export](src/client/index.ts). They forward to [host.ts](src/host.ts) and [client.tsx](src/client.tsx). The Host needs no services. The [import test](tests/boundaries.host.spec.ts) keeps each side independent and prevents internal modules from importing either entry. Reserve `shared/` for contracts used by both sides.
 
-The [panel](src/client/panel/AgentChatView.tsx) handles title actions and treats a blank `sessionId` as no selection. It passes other IDs to DSH unchanged. The [floating layout](src/client/panel/floating-layout.tsx) measures the container and handles keyboard and pointer gestures. It applies [size and position limits](src/client/panel/layout.ts) and saves completed gestures. The [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the editor inside the panel.
+The [panel](src/client/panel/AgentChatView.tsx) handles title actions and treats a blank `sessionId` as no selection. It passes other IDs to DSH unchanged. The [floating layout](src/client/panel/floating-layout.tsx) measures the container and handles keyboard and pointer gestures. It applies [size and position limits](src/client/panel/layout.ts) and saves completed changes. The [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the editor inside the panel.
 
 [The Client entry](src/client.tsx) creates one `AgentChatView` per installation. The component closes over the installation’s store. Each panel subscribes to the store for changes to its `AgentChatDependencies`, which include the current `runtime` and translation function `t`. When services change, React keeps the same component type and preserves the panel layout. An open panel shows an error if the renderer or a required conversation service is missing. The panel reconnects when its dependencies return.
 

@@ -1,10 +1,16 @@
 /** Public inputs for a single workspace-owned panel. */
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 
 /** Edges and corners, relative to the panel. */
 export type ResizeDirection =
   'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+/** Workspace settings for the open panel. Omitted fields keep their current values. */
+export interface AgentChatWindow {
+  /** Apply one bounded change in parent coordinates, in CSS pixels. */
+  setWindow(settings: { position?: Pick<FloatRect, 'x' | 'y'>; size?: Size }): void
+}
 
 /** Visibility and Session selection are controlled independently of layout. */
 export interface AgentChatViewProps {
@@ -16,6 +22,8 @@ export interface AgentChatViewProps {
   sessionId?: string | null
   /** Visible level-two heading and accessible name of this panel. */
   title: string
+  /** Available while open. Independent of pointer and keyboard permissions. */
+  windowRef?: Ref<AgentChatWindow>
   /** Only interactive panels read and save a rectangle under this namespace. */
   persistenceKey?: string
   /** Initial coordinates in the positioned parent, unless a saved layout wins. */
@@ -27,7 +35,7 @@ export interface AgentChatViewProps {
   maxSize?: Size
   /** Enable movement with the title or arrow keys. Defaults to false. */
   draggable?: boolean
-  /** True enables all eight handles. Defaults to false. */
+  /** Any enabled handle also enables title double-click. True enables all eight handles. Defaults to false. */
   resizable?: boolean | ResizeDirection[]
   icon?: ReactNode
   className?: string
