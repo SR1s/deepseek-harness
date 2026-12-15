@@ -45,16 +45,22 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
   const [failedNavigationId, setFailedNavigationId] = useState<SessionId>()
   const titleId = useId()
 
-  const collapse = useCallback(() => { onOpenChange(false) }, [onOpenChange])
+  const collapse = useCallback(function collapseFromTitleBar() {
+    onOpenChange(false, 'collapse-button')
+  }, [onOpenChange])
 
-  useEffect(() => {
+  useEffect(function listenForOutsidePresses() {
     if (!open) return
+
     function dismissOutside(event: PointerEvent) {
-      if (!panelPresses.has(event)) collapse()
+      if (!panelPresses.has(event)) onOpenChange(false, 'outside-pointer')
     }
+
     document.addEventListener('pointerdown', dismissOutside)
-    return () => { document.removeEventListener('pointerdown', dismissOutside) }
-  }, [open, collapse])
+    return function removeOutsideListener() {
+      document.removeEventListener('pointerdown', dismissOutside)
+    }
+  }, [open, onOpenChange])
 
   const navigate = useCallback(() => {
     if (!runtime || !sessionId) return

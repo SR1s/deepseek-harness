@@ -145,7 +145,7 @@ it('exposes only the bound view and shows a controlled fallback before services 
   const view = render(<AgentChatView {...props} open />)
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')
   fireEvent.click(screen.getByRole('button', { name: '收起' }))
-  expect(onOpenChange).toHaveBeenCalledWith(false)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, 'collapse-button')
   expect(screen.getByRole('region')).toBeDefined()
   view.rerender(<AgentChatView {...props} open={false} />)
   expect(view.container.childElementCount).toBe(0)
@@ -194,8 +194,8 @@ it('leaves both panels open for presses in either panel and its portals, includi
   expect(onOpenChange).not.toHaveBeenCalled()
   expect(other).not.toHaveBeenCalled()
   fireEvent.pointerDown(document.body)
-  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
-  expect(other).toHaveBeenCalledExactlyOnceWith(false)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, 'outside-pointer')
+  expect(other).toHaveBeenCalledExactlyOnceWith(false, 'outside-pointer')
 })
 
 it('requests collapse once per outside press only while mounted and open, without consuming the click', async () => {
@@ -562,7 +562,7 @@ it('mounts the registered Conversation in the panel, follows open state and remo
   fireEvent.keyDown(before, { key: 'Escape', code: 'Escape' })
   expect(onOpenChange).not.toHaveBeenCalled()
   fireEvent.pointerDown(document.body)
-  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, 'outside-pointer')
   view.rerender(panel(false))
   expect(before.isConnected).toBe(false)
   expect(sessions.retainInfo(id).getSnapshot().referenceCount).toBe(1)

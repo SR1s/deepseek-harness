@@ -51,7 +51,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 }
 ```
 
-在所有会话面板外按下指针时，面板会调用 `onOpenChange(false)` 请求收起，点击目标仍可正常处理点击。在面板或其 React Portal 内按下指针时，所有面板都保持展开，即使拖动或选取文本时指针移到了面板外。焦点在输入框内时，连续按两次 Esc 可通过官方快捷键中断符合条件的运行中回合，面板保持展开。
+点击标题栏的收起按钮会调用 `onOpenChange(false, 'collapse-button')`。在所有会话面板外按下指针时，面板会调用 `onOpenChange(false, 'outside-pointer')`，点击目标仍可正常处理点击。工作区可以直接传入 `setOpen` 接受两种请求，也可以根据第二个参数区分来源。在面板或其 React Portal 内按下指针时，所有面板都保持展开，即使拖动或选取文本时指针移到了面板外。焦点在输入框内时，连续按两次 Esc 可通过官方快捷键中断符合条件的运行中回合，面板保持展开。
 
 父容器须有明确尺寸。按[属性定义](src/client/panel/props.ts)，默认面板固定在 (0, 0)，宽 560、高 600。面板使用二级标题，屏幕阅读器也会用该标题识别面板。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
 
