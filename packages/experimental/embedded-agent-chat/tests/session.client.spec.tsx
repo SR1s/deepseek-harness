@@ -7,10 +7,11 @@ import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'v
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsRenderFactories, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Conversation } from '../src/client/conversation/Conversation.tsx'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -798,4 +799,108 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   expect(saved()).toEqual({ x: 24, y: 30, width: 330, height: 240 })
   rerender(renderPanel('other'))
   expect(screen.getByRole('region').style.left).toBe('15px')
+})
+
+it('leaves draft ownership with the selected Session even if the content factory reports a workspace pick', async () => {
+  const renderFactorySlot = vi.fn()
+  const props = { useSession: vi.fn().mockReturnValue('open'), renderFactorySlot, retry: vi.fn(), t: vi.fn() }
+  render(<Conversation {...props as Parameters<typeof Conversation>[0]} />)
+  const { onWorkspaceSelected } = renderFactorySlot.mock.calls[0]![1] as {
+    onWorkspaceSelected: conversation.WorkspaceSelectedHandler
+  }
+  const adopt = vi.fn()
+  const { workspaceId } = await runtime.workspaces.create({ path: '/project' })
+  await onWorkspaceSelected(workspaceId, adopt)
+  expect(adopt).not.toHaveBeenCalled()
+})
+
+it('follows fullscreen and the mounted Session without navigating or holding references after exit', async () => {
+  const { ctx, sessions, panelInfo } = runtime
+  const first = await sessions.add({ id: 'first', snapshot: { blank: false, openState: 'open' } })
+  const second = await sessions.add({ id: 'second', snapshot: { blank: false, openState: 'open' } })
+  const mounted = createSnapshotStore<SessionId | undefined>(first)
+  const fullscreen = createSnapshotStore(false)
+  // Like LayoutController, notify for geometry reports even when the main panel is unchanged.
+  let subscriptions = 0
+  ctx.provide('layout', {
+    panelInfo: {
+      getSnapshot: () => panelInfo.getSnapshot(),
+      subscribe(listener: () => void) {
+        const off = fullscreen.subscribe(listener)
+        subscriptions++
+        return () => {
+          off()
+          subscriptions--
+        }
+      },
+    },
+  })
+  ctx.provide('sidebarRight', { mounted, isFullscreen: () => fullscreen.getSnapshot() })
+  const { count, retain, feature } = await setup()
+  runtime.slots.register({ name: 'main', key: 'task' }, function Workspace({ renderFactorySlot }: PropsRenderFactories) {
+    return (
+      <>
+        <button>Workspace</button>
+        {renderFactorySlot('conversation.content', {
+          variant: 'main', phase: 'active', hero: false, onWorkspaceSelected: vi.fn(),
+        })}
+      </>
+    )
+  })
+  const view = render(runtime.slots.renderSlot('root', {}), { reactStrictMode: true })
+  const workspace = screen.getByText('Workspace')
+  const main = document.querySelector<HTMLElement>('[data-conversation-variant="main"] [data-slot-children="conversation.hero.frame"]')!
+  expect(main.style.display).not.toBe('none')
+  const launcher = () => screen.queryByRole('button', { name: 'Current chat' })
+  const editors = () => document.querySelectorAll('[data-conversation-variant="embedded"] [data-composer-input]')
+  const editor = () => editors().item(0)
+  const show = (value: boolean) => act(() => { fullscreen.set(value) })
+  expect(launcher()).toBeNull()
+  show(true)
+  expect(retain).not.toHaveBeenCalled()
+  fireEvent.click(launcher()!)
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  expect(main.style.display).toBe('none')
+  expect(screen.queryByRole('button', { name: 'Open full session' })).toBeNull()
+  expect(count(first)).toBe(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+  expect(editor()).toBeNull()
+  expect(main.style.display).not.toBe('none')
+  expect(count(first)).toBe(1)
+  fireEvent.click(launcher()!)
+  expect(editor()).toBeTruthy()
+  expect(retain).toHaveBeenCalledOnce()
+  act(() => { mounted.set(second) })
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  expect(count(first)).toBe(0)
+  expect(count(second)).toBe(1)
+  expect(editor().closest('[data-conversation-session]')?.getAttribute('data-conversation-session')).toBe(second)
+  for (let i = 0; i < 3; i++) {
+    show(false)
+    expect(launcher()).toBeNull()
+    expect(editor()).toBeNull()
+    expect(count(second)).toBe(0)
+    expect(main.style.display).not.toBe('none')
+    expect(main.isConnected).toBe(true)
+    show(true)
+    fireEvent.click(launcher()!)
+    await waitFor(() => { expect(editor()).toBeTruthy() })
+    expect(count(second)).toBe(1)
+    expect(editors()).toHaveLength(1)
+    expect(subscriptions).toBe(1)
+  }
+  act(() => { mounted.set(undefined) })
+  expect(launcher()).toBeNull()
+  expect(count(second)).toBe(0)
+  act(() => { mounted.set(first) })
+  fireEvent.click(launcher()!)
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  expect(screen.getByText('Workspace')).toBe(workspace)
+  expect(openSession).not.toHaveBeenCalled()
+  await act(async () => { await feature.dispose() })
+  expect(count(first)).toBe(0)
+  expect(editor()).toBeNull()
+  expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
+  expect(subscriptions).toBe(0)
+  view.unmount()
 })

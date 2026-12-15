@@ -1,5 +1,5 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import {
@@ -16,6 +16,8 @@ import { Grip, useFloatingLayout } from './floating-layout.tsx'
 import type { AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'
 
+type PanelProps = AgentChatViewProps & { fullscreen?: boolean }
+
 /**
  * Bind the view once per installation so service changes preserve each panel's layout.
  * @param store - Publishes runtime replacements and translation changes for this installation.
@@ -25,7 +27,7 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
   const subscribe = store.subscribe.bind(store)
   const getSnapshot = store.getSnapshot.bind(store)
 
-  return function AgentChatView(props: AgentChatViewProps) {
+  return function AgentChatView(props: PanelProps) {
     const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
     return <ChatPanel {...props} runtime={runtime} t={t} />
   }
@@ -35,7 +37,7 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
 // so sibling panels ignore it too. No DOM nodes or panel instances are retained.
 const panelPresses = new WeakSet<PointerEvent>()
 
-function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
+function ChatPanel(props: PanelProps & AgentChatDependencies) {
   const { open, onOpenChange, title, icon, draggable, className, runtime, t } = props
   const { containerRef, panelStyle, resizeHandles, gripProps } = useFloatingLayout(props)
 
@@ -62,19 +64,20 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
     }
   }, [open, onOpenChange])
 
-  const navigate = useCallback(() => {
-    if (!runtime || !sessionId) return
-    try {
-      runtime.uiWorkspace.openSession(sessionId)
-      setFailedNavigationId(undefined)
-    } catch {
-      setFailedNavigationId(sessionId)
+  const openFullSession = useMemo(() => {
+    if (!runtime || !sessionId) return undefined
+    return () => {
+      try {
+        runtime.uiWorkspace.openSession(sessionId)
+        setFailedNavigationId(undefined)
+      } catch {
+        setFailedNavigationId(sessionId)
+      }
     }
   }, [runtime, sessionId])
 
   if (!open) return null
 
-  const openFullSession = runtime && sessionId ? navigate : undefined
   const showNavigationError = sessionId !== undefined && failedNavigationId === sessionId
 
   return (
@@ -94,9 +97,11 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
           </PanelHeading>
 
           <div className={css.actions}>
-            <HeaderAction label={t('open')} disabled={!openFullSession} onClick={openFullSession}>
-              <IconFullscreenOutlineRegular size={16} />
-            </HeaderAction>
+            {!props.fullscreen && (
+              <HeaderAction label={t('open')} disabled={!openFullSession} onClick={openFullSession}>
+                <IconFullscreenOutlineRegular size={16} />
+              </HeaderAction>
+            )}
             <HeaderAction label={t('collapse')} onClick={collapse}>
               <IconChevronDownOutlineRegular size={16} />
             </HeaderAction>

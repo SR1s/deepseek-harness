@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Keep a task and its conversation visible together in a Web workspace. A business plugin chooses an existing session and controls when the panel opens. The panel stays on Chat when the main view switches to Trajectory. This optional bundle adds no launcher to the default profile.
+Open the current chat while the right sidebar fills the Web window. Business plugins can also embed a panel for an existing session in their workspace. Both panels stay on Chat when the main view switches to Trajectory.
 
 ## Table of Contents
 
@@ -24,7 +24,9 @@ Keep a task and its conversation visible together in a Web workspace. A business
 
 ## Use this package
 
-Enable this bundle alongside the business plugin in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get `AgentChatView` from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
+Enable this bundle in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. When the right sidebar goes fullscreen, including on narrow screens, select **Current chat** in the bottom right to open the current session and Composer. Collapse the panel to return to the icon. Leaving fullscreen removes both and releases the panel’s session reference. This feature works without a business plugin.
+
+To embed a separate panel, TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get `AgentChatView` from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
 
 ```tsx ignore-check
 const { AgentChatView } = ctx.embeddedAgentChat
@@ -71,6 +73,10 @@ The [panel](src/client/panel/AgentChatView.tsx) handles title actions and treats
 
 [`injectSlots`](src/client/inject-slots.ts) registers [`RendererBridge`](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. The bridge renders no UI. It supplies `SessionProvider` and the bound `renderSlot` through the plugin’s [Runtime](src/client/runtime.ts) until the bridge unmounts or its registration ends. The panel binds its reference and renders the private Session slot in place. That slot calls the official `conversation.content` factory and selects Chat explicitly.
 
+The [fullscreen entry](src/client/panel/FullscreenChat.tsx) reads `sidebarRight.isFullscreen()` and `sidebarRight.mounted`. The latter only signals session changes, so the entry also subscribes to `layout.panelInfo`, which currently forwards the frame store’s geometry notifications. A React portal places the panel above the fullscreen dock without creating a second root.
+
+DSH shares one editor per session. While the floating chat is open, the `conversation.hero.frame` slot uses React Activity to pause the main conversation body and restore its editor binding on close. The frame identifies the main body by its `data-conversation-variant` attribute.
+
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 
 The same reference requests the `conversation` facet so DSH projects the selected history for Chat. On first open, the panel waits for the initial session list before [retaining the selected session](src/client/conversation/session.ts). When the list arrives, the panel opens the current selection automatically. If the session is missing, the panel offers a retry. Collapse unmounts the Composer and keeps a ready reference. Closing before readiness cancels the pending reference. Changing the session, unmounting or losing a required conversation service releases the old reference. Retry acquires a fresh reference after an open failure.
@@ -95,7 +101,7 @@ Panel interactions add no tokens and leave model request prefixes unchanged.
 ## Known Limitations and Deferred Work
 
 - Mount the panel in the DSH renderer’s React tree. A separate React root lacks the renderer’s context. Composer events propagate through the workspace’s React components.
-- The workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
+- For a business panel, the workspace owns session selection, reopening and any restriction on simultaneous editors for the same session. Opening the full session only calls `uiWorkspace.openSession`.
 - DSH `0.3.0-rc.2` requires `locale` in the host scopes of [Conversation](../../client/ui-conversation/src/client/apply.ts) and [Chat](../../client/ui-chat/src/client/apply.ts). Without those plugins the panel cannot display the official editor.
 
 ### Dev Note
