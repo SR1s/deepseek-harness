@@ -1,0 +1,12 @@
+.corner {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px - var(--dsh-frame-top-clearance, 0px));
+}
+
+.launcher {
+  box-shadow: var(--dsw-elevation-panel);
+}

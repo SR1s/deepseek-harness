@@ -6,7 +6,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
 import { floatingAgentChatViewFor } from './client/floating.tsx'
-import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
+import { Conversation, type ConversationRenderer } from './client/conversation/Conversation.tsx'
+import { RendererBridge } from './client/overlay.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { bindChatText } from './client/locales.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
@@ -36,7 +37,9 @@ export function apply(ctx: Context): void {
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
     // Chat declares its flow only after Conversation has registered the content factory.
-    injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, store))
+    injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () =>
+      registerConversation(scope, store, AgentChatView),
+    )
   })
 
   ctx.inject(['locale'], (scope) => {
@@ -44,7 +47,11 @@ export function apply(ctx: Context): void {
   })
 }
 
-function* registerConversation(ctx: Context, store: SnapshotStore<AgentChatDependencies>) {
+function* registerConversation(
+  ctx: Context,
+  store: SnapshotStore<AgentChatDependencies>,
+  AgentChatView: ReturnType<typeof agentChatViewFor>,
+) {
   const { slots, sessions, uiWorkspace } = ctx
   const registration = new AbortController()
   const { signal } = registration
@@ -66,7 +73,7 @@ function* registerConversation(ctx: Context, store: SnapshotStore<AgentChatDepen
       name: 'shell.overlay',
       id: 'embedded-agent-chat',
       children: { 'embeddedAgentChat.conversation': { kind: 'single', scope: 'session' } },
-      inject: () => ({ connect }),
+      inject: () => ({ connect, AgentChatView, hooks: { chat: store } }),
     },
     RendererBridge,
   )

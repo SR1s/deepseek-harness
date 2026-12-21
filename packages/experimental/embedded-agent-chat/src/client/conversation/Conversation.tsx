@@ -1,5 +1,4 @@
-/** The shell supplies the renderer. The workspace owns the rendered subtree. */
-import { useLayoutEffect } from 'react'
+/** Dispatch the embedded panel's Session through the official Conversation factory. */
 import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ChatText } from '../locales.ts'
@@ -24,18 +23,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 /** Session binding and child dispatch authorized by the mounted shell entry. */
 export type ConversationRenderer = PropsRenderSlots<'embeddedAgentChat.conversation'>
-type BridgeProps = ConversationRenderer & { connect: (renderer: ConversationRenderer) => (() => void) | undefined }
 type ConversationProps = PropsRuntime<'embeddedAgentChat.conversation'> & PropsRenderFactories
-
-/**
- * Share only the renderer capabilities bound to this mounted registration.
- * @param props - Session scope, authorized child dispatch and the installation's connection callback.
- * @returns No visible overlay.
- */
-export function RendererBridge({ SessionProvider, renderSlot, connect }: BridgeProps) {
-  useLayoutEffect(() => connect({ SessionProvider, renderSlot }), [connect, SessionProvider, renderSlot])
-  return null
-}
 
 /** The workspace owns Session selection. The embedded view has no Hero picker or draft to adopt. */
 const ignoreWorkspacePick: WorkspaceSelectedHandler = () => Promise.resolve()

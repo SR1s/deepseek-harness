@@ -7,6 +7,7 @@ import { afterEach, assert, beforeEach, expect, expectTypeOf, it, onTestFinished
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
@@ -132,6 +133,98 @@ async function setup(panelScope = runtime.ctx) {
   )
   return { feature, panel, connect, disconnect, removeChat, count, retain }
 }
+
+function selectPanel(id: MainPanelId | null) {
+  act(() => {
+    runtime.panelInfo.set({ activePanelId: id })
+  })
+}
+
+const plugins = 'plugins' as MainPanelId
+
+it('shows exactly one Plugins chat control and lets outside presses reach the page', async () => {
+  const { retain } = await setup()
+  const configure = vi.fn()
+  const view = renderWorkspace(<button onClick={configure}>Configure</button>, true)
+  const added = vi.spyOn(document, 'addEventListener')
+  const removed = vi.spyOn(document, 'removeEventListener')
+  const outside = screen.getByRole('button', { name: 'Configure' })
+  const launcher = () => screen.queryByRole('button', { name: 'Session' })
+  const panel = () => screen.queryByRole('region', { name: 'Session' })
+  expect(launcher()).toBeNull()
+  expect(panel()).toBeNull()
+
+  for (const next of ['settings' as MainPanelId, null]) {
+    selectPanel(plugins)
+    expect(panel()).toBeNull()
+    fireEvent.click(launcher()!)
+    expect(launcher()).toBeNull()
+    expect(within(panel()!).getByRole('status').textContent).toBe('Select a session')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(panel()).toBeNull()
+    fireEvent.click(launcher()!)
+    fireEvent.pointerDown(panel()!)
+    expect(launcher()).toBeNull()
+    expect(fireEvent.pointerDown(outside)).toBe(true)
+    expect(panel()).toBeNull()
+    fireEvent.click(outside)
+    fireEvent.click(launcher()!)
+    selectPanel(next)
+    expect(launcher()).toBeNull()
+    expect(panel()).toBeNull()
+    const presses = added.mock.calls.filter(([name]) => name === 'pointerdown')
+    expect(presses.length).toBeGreaterThan(0)
+    expect(removed.mock.calls.filter(([name]) => name === 'pointerdown')).toEqual(presses)
+  }
+  expect(configure).toHaveBeenCalledTimes(2)
+  expect(retain).not.toHaveBeenCalled()
+  expect(openSession).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('follows the main view in Plugins and releases only the embedded reference on exit', async () => {
+  const { count, retain } = await setup()
+  const { sessions } = runtime
+  const other = await sessions.add({ id: 'other' })
+  const selected = await sessions.add({ id: 'selected' })
+  const main = sessions.retainFor(runtime.ctx, selected, { source: 'mainView' })
+  await main.ready
+  selectPanel(plugins)
+  const view = renderWorkspace(<input aria-label="Filter" />)
+  const filter = screen.getByRole('textbox', { name: 'Filter' })
+  fireEvent.change(filter, { target: { value: 'local' } })
+  const launch = () => fireEvent.click(screen.getByRole('button', { name: 'Session' }))
+  const editor = () => view.container.querySelector('[data-composer-input]')
+  expect(count(selected)).toBe(1)
+  retain.mockClear()
+  launch()
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  expect(count(selected)).toBe(2)
+  fireEvent.pointerDown(filter)
+  expect(editor()).toBeNull()
+  expect(count(selected)).toBe(2)
+  launch()
+  expect(editor()).toBeTruthy()
+  expect(retain).toHaveBeenCalledExactlyOnceWith(selected, { source: 'embeddedAgentChat', facets: { conversation: true } })
+  expect(screen.getByDisplayValue('local')).toBe(filter)
+  await act(async () => {
+    main.release()
+    await sessions.retainFor(runtime.ctx, other, { source: 'mainView' }).ready
+  })
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  expect(count(selected)).toBe(0)
+  expect(count(other)).toBe(2)
+  selectPanel(null)
+  expect(count(other)).toBe(1)
+  expect(editor()).toBeNull()
+  selectPanel(plugins)
+  expect(count(other)).toBe(1)
+  launch()
+  await waitFor(() => { expect(editor()).toBeTruthy() })
+  view.unmount()
+  expect(count(other)).toBe(1)
+  expect(openSession).not.toHaveBeenCalled()
+})
 
 it('keeps the browser service absent when only the Host entry is mounted', async () => {
   await runtime.mount(host)
