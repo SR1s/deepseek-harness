@@ -7,7 +7,9 @@ import { expect, it } from 'vitest'
 function allowed(source: string, target: string): boolean {
   // Only the two DSH discovery files can forward to the actual entries.
   if (source === 'index.ts') return target === 'host.ts'
-  if (source === 'client/index.ts') return target === 'client.tsx'
+  if (source === 'client/index.ts') {
+    return target === 'client.tsx' || target === 'client/floating.tsx' || target === 'client/panel/props.ts'
+  }
   if (target === 'client/index.ts') return false
   if (target.startsWith('shared/')) return true
   const side = source.split(/[/.]/u, 1)[0]

@@ -25,17 +25,32 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.3.0-rc.2` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得 `AgentChatView`。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
+在 DSH `0.3.0-rc.2` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得所需的面板组件。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
+
+工作区自行控制布局时，使用 [`AgentChatView`](src/client/panel/props.ts)。传入必填的 `open` 和 `rect`。按下指针或方向键后，面板先预览调整效果。释放时若矩形有变化，`onRectChange(next, start)` 收到一次目标矩形和手势起始时的显示矩形。回传新值即接受，保留原值即拒绝。取消操作或仅改变容器尺寸不会触发请求。可从 `layoutRef.current` 读取当前 `containerSize` 和含预览的 `displayRect`，收起后该值为 `null`。
+
+标题栏默认没有操作按钮。通过 `actions` 提供按钮的稳定 ID、图标组件、已翻译的标签和点击回调。传入 `onClick: undefined` 可禁用按钮并保留提示。用 `alert` 展示操作错误。`onOutsidePointerDown` 收到原生事件，工作区可按 `event.composedPath()` 排除自己的入口，再决定是否收起。
 
 ```tsx ignore-check
 const { AgentChatView } = ctx.embeddedAgentChat
+
+function ControlledChat({ sessionId }: { sessionId: string }) {
+  const [rect, setRect] = useState({ x: 24, y: 24, width: 560, height: 600 })
+  return <AgentChatView open rect={rect} onRectChange={setRect} title="Task" sessionId={sessionId} draggable />
+}
+```
+
+如需内置的浮窗操作和布局存储，使用 [`FloatingAgentChatView`](src/client/floating.tsx)。工作区控制展开、收起和重新打开。
+
+```tsx ignore-check
+const { FloatingAgentChatView } = ctx.embeddedAgentChat
 
 function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
   const [open, setOpen] = useState(false)
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <button onClick={() => setOpen(true)}>Chat</button>
-      <AgentChatView
+      <FloatingAgentChatView
         open={open}
         onOpenChange={setOpen}
         sessionId={sessionId}
@@ -53,9 +68,9 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 点击标题栏的收起按钮会调用 `onOpenChange(false, 'collapse-button')`。在所有会话面板外按下指针时，面板会调用 `onOpenChange(false, 'outside-pointer')`，点击目标仍可正常处理点击。工作区可以直接传入 `setOpen` 接受两种请求，也可以根据第二个参数区分来源。在面板或其 React Portal 内按下指针时，所有面板都保持展开，即使拖动或选取文本时指针移到了面板外。焦点在输入框内时，连续按两次 Esc 可通过官方快捷键中断符合条件的运行中回合，面板保持展开。
 
-父容器须有明确尺寸。按[属性定义](src/client/panel/props.ts)，默认面板固定在 (0, 0)，宽 560、高 600。面板使用二级标题，屏幕阅读器也会用该标题识别面板。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
+父容器须有明确尺寸。`FloatingAgentChatView` 默认固定在 (0, 0)，宽 560、高 600。面板使用二级标题，屏幕阅读器也会用该标题识别面板。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
 
-只有提供 `persistenceKey` 且可拖动或缩放的面板才会读写布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
+可拖动或缩放的 `FloatingAgentChatView` 仅在提供 `persistenceKey` 时使用浏览器 `localStorage`，键为 `dsh.embedded-agent-chat.<persistenceKey>`，仅保存坐标和宽高。省略该属性即停止读写，删除对应存储项可清除布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
 
 -----
 
@@ -67,9 +82,9 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client/index.ts)构建浏览器插件。两者分别转接到 [host.ts](src/host.ts) 和 [client.tsx](src/client.tsx)。当前 Host 无需提供服务。[依赖方向测试](tests/boundaries.host.spec.ts)禁止两端互相引用，也禁止内部模块引用入口。只有两端都使用的契约才放在 `shared/`。
 
-[浮窗](src/client/panel/AgentChatView.tsx)处理标题栏操作。`sessionId` 缺省或只含空白时表示未选择会话，其他 ID 原样传给 DSH。[浮窗布局](src/client/panel/floating-layout.tsx)测量容器、处理键盘和指针交互，按[尺寸和位置约束](src/client/panel/layout.ts)调整面板，并在手势完成时保存布局。[会话内容](src/client/conversation/SessionContent.tsx)展示连接状态、处理重试，并在面板内直接渲染编辑器。
+[Client 入口](src/client.tsx)为每次安装绑定两个稳定的组件。[`FloatingAgentChatView`](src/client/floating.tsx) 组合行为后直接渲染 [`AgentChatView`](src/client/panel/AgentChatView.tsx)。`AgentChatView` 订阅当前安装实例的 Runtime 和翻译，持有会话引用，仅在展开时挂载 `AgentChatViewInternal`。空白 ID 清除选择，其他 ID 原样使用。[会话内容](src/client/conversation/SessionContent.tsx)显示连接状态、处理重试并渲染官方编辑器。渲染器或必要服务失效时，面板显示错误，服务恢复后自动重连。
 
-[Client 入口](src/client.tsx)在每次安装时创建一个 `AgentChatView`，通过闭包持有本次安装的 `store`。每个面板独立订阅 `store`，从 `AgentChatDependencies` 中取得当前的 `runtime` 和翻译函数 `t`。服务替换时，组件类型保持不变，面板保留布局。缺少渲染器或必要的对话服务时，展开的面板显示错误。依赖恢复后，面板自动重连。
+[手势处理](src/client/panel/panel-layout.tsx)从显示矩形开始，按[几何约束](src/client/panel/layout.ts)限制预览。[布局行为](src/client/behaviors/layout.ts)接收并保存用户提交的调整。临时缩小容器只影响显示。[标题栏操作](src/client/behaviors/actions.ts)通过当前安装实例提供的 `openSession` 跳转，失败后可在原面板重试。
 
 [`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。该组件不绘制界面，只通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
 
@@ -84,7 +99,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 <a id="further-exploration"></a>
 ## 延伸阅读
 
-- [渲染器所有权](../../../.agents/notes/implemented/architecture/2026-12-12-embedded-agent-chat.zh.md)
+- [视图、行为和渲染器的职责划分](../../../.agents/notes/implemented/architecture/2026-12-12-embedded-agent-chat.zh.md)
 - [Web 集成测试](../../../apps/web/tests/embedded-agent-chat.e2e.ts)
 
 <a id="model-experience"></a>
