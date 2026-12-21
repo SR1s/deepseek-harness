@@ -1,5 +1,5 @@
 /** Controlled workspace panel. Its layout survives editor and Session changes. */
-import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import {
@@ -62,19 +62,20 @@ function ChatPanel(props: AgentChatViewProps & AgentChatDependencies) {
     }
   }, [open, onOpenChange])
 
-  const navigate = useCallback(() => {
-    if (!runtime || !sessionId) return
-    try {
-      runtime.uiWorkspace.openSession(sessionId)
-      setFailedNavigationId(undefined)
-    } catch {
-      setFailedNavigationId(sessionId)
+  const openFullSession = useMemo(() => {
+    if (!runtime || !sessionId) return undefined
+    return () => {
+      try {
+        runtime.uiWorkspace.openSession(sessionId)
+        setFailedNavigationId(undefined)
+      } catch {
+        setFailedNavigationId(sessionId)
+      }
     }
   }, [runtime, sessionId])
 
   if (!open) return null
 
-  const openFullSession = runtime && sessionId ? navigate : undefined
   const showNavigationError = sessionId !== undefined && failedNavigationId === sessionId
 
   return (

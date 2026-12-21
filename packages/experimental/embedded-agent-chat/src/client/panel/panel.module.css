@@ -1,3 +1,15 @@
+.pluginsChat {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+}
+
+.pluginsChat[data-open] {
+  width: min(480px, 100% - 40px);
+  height: min(600px, 100% - 40px - var(--dsh-frame-top-clearance, 0px));
+}
+
 .area {
   position: absolute;
   inset: 0;

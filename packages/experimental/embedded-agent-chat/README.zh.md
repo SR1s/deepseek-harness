@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-在 Web 工作区中同时查看任务和对话。业务插件选择已有会话，控制面板何时展开。即使主界面切换到「轨迹」，面板仍显示「会话」。此可选组合包不会在默认配置中增加入口。
+在 Web 工作区中同时查看任务和对话。业务插件选择已有会话，控制面板何时展开。即使主界面切换到「轨迹」，面板仍显示「会话」。启用此可选组合包后，「插件」页面也会显示「会话」入口。
 
 ## 目录
 
@@ -25,7 +25,9 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.3.0-rc.2` Web 配置中同时启用本组合包和业务插件。[补丁](cordis.patch.yml)加载一个插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得 `AgentChatView`。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
+在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。点击「插件」页面右下角的「会话」，即可在当前页面展开已选会话。未选中会话时，面板会提示选择会话。收起面板或点击面板外部即可恢复入口。离开「插件」页面时，两者均隐藏。再次进入时默认显示入口，侧栏收起时也一样。
+
+如需在业务工作区单独嵌入面板，请同时启用业务插件。TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得 `AgentChatView`。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
 
 ```tsx ignore-check
 const { AgentChatView } = ctx.embeddedAgentChat
@@ -71,7 +73,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 [Client 入口](src/client.tsx)在每次安装时创建一个 `AgentChatView`，通过闭包持有本次安装的 `store`。每个面板独立订阅 `store`，从 `AgentChatDependencies` 中取得当前的 `runtime` 和翻译函数 `t`。服务替换时，组件类型保持不变，面板保留布局。缺少渲染器或必要的对话服务时，展开的面板显示错误。依赖恢复后，面板自动重连。
 
-[`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。该组件不绘制界面，只通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
+[`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。当 `usePanelInfo` 返回的 `activePanelId` 为 `plugins` 时，该组件挂载 [PluginsChat](src/client/panel/PluginsChat.tsx)。后者通过 `useSessions` 跟随 `mainView` 持有的会话，仅用一个 `open` 状态控制面板展开和入口隐藏。桥接组件通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
 
 面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
 
@@ -100,7 +102,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 ## 已知限制与后续工作
 
 - 面板须挂载在 DSH 渲染器的 React 树内。独立 React 根缺少渲染器上下文。输入框事件会沿工作区的 React 组件树传播。
-- 工作区负责选择会话、提供重新展开入口，并自行决定是否限制同一会话同时打开多个编辑器。「打开完整会话」仅调用 `uiWorkspace.openSession`。
+- 对于业务插件嵌入的面板，工作区负责选择会话、提供重新展开入口，并自行决定是否限制同一会话同时打开多个编辑器。「打开完整会话」仅调用 `uiWorkspace.openSession`。
 - DSH `0.3.0-rc.2` 的 [Conversation](../../client/ui-conversation/src/client/apply.ts) 和 [Chat](../../client/ui-chat/src/client/apply.ts) 需要宿主在各自的作用域提供 `locale`。这两个官方插件未能启动时，面板无法显示官方输入框。
 
 <a id="dev-note"></a>

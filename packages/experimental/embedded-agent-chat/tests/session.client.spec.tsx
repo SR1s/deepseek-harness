@@ -7,12 +7,14 @@ import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'v
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
+import { Conversation } from '../src/client/conversation/Conversation.tsx'
 
 usePinnedBrowserLanguages('en-US')
 let runtime: SlotTestRuntime
@@ -130,6 +132,93 @@ async function setup(panelScope = runtime.ctx) {
   )
   return { feature, panel, connect, disconnect, removeChat, count, retain }
 }
+
+function selectPanel(id: string | null) {
+  act(() => { runtime.panelInfo.set({ activePanelId: id as MainPanelId | null }) })
+}
+
+it('shows one launcher on Plugins, preserves page controls and resets on navigation', async () => {
+  const { retain } = await setup()
+  const action = vi.fn()
+  renderWorkspace(<button onClick={action}>Installed</button>, true)
+  const tab = screen.getByRole('button', { name: 'Installed' })
+  const launcher = () => screen.queryByRole('button', { name: 'Chat' })
+  const panel = () => screen.queryByRole('region', { name: 'Chat' })
+  expect(launcher()).toBeNull()
+  for (const destination of ['settings', null]) {
+    selectPanel('plugins')
+    expect(panel()).toBeNull()
+    fireEvent.click(launcher()!)
+    expect(launcher()).toBeNull()
+    expect(panel()?.textContent).toContain('Select a session')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(panel()).toBeNull()
+    fireEvent.click(launcher()!)
+    expect(fireEvent.pointerDown(tab)).toBe(true)
+    expect(panel()).toBeNull()
+    expect(launcher()).toBeTruthy()
+    fireEvent.click(tab)
+    fireEvent.click(launcher()!)
+    expect(panel()).toBeTruthy()
+    selectPanel(destination)
+    expect(panel()).toBeNull()
+    expect(launcher()).toBeNull()
+  }
+  expect(action).toHaveBeenCalledTimes(2)
+  expect(retain).not.toHaveBeenCalled()
+  expect(openSession).not.toHaveBeenCalled()
+})
+
+it('follows only the main view on Plugins and releases only the floating reference on exit', async () => {
+  const { count } = await setup()
+  const { sessions, ctx } = runtime
+  const a = await sessions.add({ id: 'a', snapshot: { openState: 'open' } })
+  const b = await sessions.add({ id: 'b', snapshot: { openState: 'open' } })
+  const main = sessions.retainFor(ctx, b, { source: 'mainView' })
+  await main.ready
+  const view = renderWorkspace(null)
+  const editor = (id: SessionId) =>
+    view.container.querySelector(`[data-conversation-session="${id}"] [data-composer-input]`)
+  const expand = () => fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
+  selectPanel('plugins')
+  expect(count(b)).toBe(1)
+  expand()
+  await waitFor(() => { expect(editor(b)).toBeTruthy() })
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+  expect(editor(b)).toBeNull()
+  expect(count(b)).toBe(2)
+  expand()
+  expect(editor(b)).toBeTruthy()
+  await act(async () => {
+    const next = sessions.retainFor(ctx, a, { source: 'mainView' })
+    main.release()
+    await next.ready
+  })
+  await waitFor(() => { expect(editor(a)).toBeTruthy() })
+  expect(editor(b)).toBeNull()
+  expect(count(b)).toBe(0)
+  expect(count(a)).toBe(2)
+  selectPanel(null)
+  expect(count(a)).toBe(1)
+  expect(sessions.retainInfo(a).getSnapshot().retainedBy.mainView).toBe(1)
+  expect(openSession).not.toHaveBeenCalled()
+})
+
+it('keeps the embedded conversation out of workspace selection and draft adoption', async () => {
+  const renderFactorySlot = vi.fn<Parameters<typeof Conversation>[0]['renderFactorySlot']>(() => null)
+  const props: Partial<Parameters<typeof Conversation>[0]> = {
+    useSession: vi.fn().mockReturnValue('open'),
+    renderFactorySlot,
+  }
+  render(<Conversation {...props as Parameters<typeof Conversation>[0]} />)
+  const [name, input] = renderFactorySlot.mock.calls[0]!
+  expect(name).toBe('conversation.content')
+  expect(input).toMatchObject({ variant: 'embedded', hero: false, phase: 'active' })
+  const adopt = vi.fn()
+  const { onWorkspaceSelected } = input as conversation.ConversationContentInputProps
+  await onWorkspaceSelected('workspace' as Parameters<conversation.WorkspaceSelectedHandler>[0], adopt)
+  expect(adopt).not.toHaveBeenCalled()
+})
 
 it('keeps the browser service absent when only the Host entry is mounted', async () => {
   await runtime.mount(host)
