@@ -9,6 +9,7 @@ import { floatingAgentChatViewFor } from './client/floating.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { bindChatText } from './client/locales.ts'
+import { pluginsChatInjection } from './client/plugins-chat/index.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -38,6 +39,8 @@ export function apply(ctx: Context): void {
     // Chat declares its flow only after Conversation has registered the content factory.
     injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, store))
   })
+
+  ctx.inject(['slots', 'embeddedAgentChat', 'uiSession'], pluginsChatInjection)
 
   ctx.inject(['locale'], (scope) => {
     bindChatText(scope, store)

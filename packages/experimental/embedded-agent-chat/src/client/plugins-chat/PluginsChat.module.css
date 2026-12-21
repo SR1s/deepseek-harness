@@ -1,0 +1,16 @@
+.container {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+}
+
+.container[data-open='true'] {
+  width: min(560px, 100dvw - 32px);
+  height: min(600px, 100dvh - 32px - var(--dsh-frame-top-clearance, 0px));
+  pointer-events: none;
+}
+
+.entry {
+  box-shadow: var(--dsw-elevation-panel);
+}
