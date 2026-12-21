@@ -40,7 +40,7 @@ function ControlledChat({ sessionId }: { sessionId: string }) {
 }
 ```
 
-如需内置的浮窗操作和布局存储，使用 [`FloatingAgentChatView`](src/client/floating/props.ts)。工作区控制展开、收起和重新打开。
+如需内置的浮窗操作和布局存储，使用 [`FloatingAgentChatView`](src/client/floating.ts)。工作区控制展开、收起和重新打开。
 
 ```tsx ignore-check
 const { FloatingAgentChatView } = ctx.embeddedAgentChat
@@ -82,9 +82,9 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client/index.ts)构建浏览器插件。两者分别转接到 [host.ts](src/host.ts) 和 [client.tsx](src/client.tsx)。当前 Host 无需提供服务。[依赖方向测试](tests/boundaries.host.spec.ts)禁止两端互相引用，也禁止内部模块引用入口。只有两端都使用的契约才放在 `shared/`。
 
-[Client 入口](src/client.tsx)为每次安装绑定两个稳定组件。每个面板独立订阅本次安装的 `runtime` 和翻译函数 `t`。入口将空白 ID 视为未选择，其他 ID 原样使用。两种组件都通过 [`ChatPanel`](src/client/panel/AgentChatView.tsx) 持有会话引用。[会话内容](src/client/conversation/SessionContent.tsx)显示连接状态、处理重试并渲染官方编辑器。渲染器或必要服务失效时，面板显示错误，服务恢复后自动重连。
+[Client 入口](src/client.tsx)为每次安装绑定一个稳定的 [`AgentChatView`](src/client/panel/AgentChatView.tsx)。`FloatingAgentChatView` 组合行为后渲染该视图。`AgentChatView` 订阅当前安装实例的 Runtime 和翻译，持有会话引用，仅在展开时挂载 `AgentChatViewInternal`。空白 ID 清除选择，其他 ID 原样使用。[会话内容](src/client/conversation/SessionContent.tsx)显示连接状态、处理重试并渲染官方编辑器。渲染器或必要服务失效时，面板显示错误，服务恢复后自动重连。
 
-[手势处理](src/client/panel/floating-layout.tsx)从显示矩形开始，按[几何约束](src/client/panel/layout.ts)限制预览。[浮窗行为](src/client/floating/behavior.ts)接收目标矩形并调用[布局存储](src/client/floating/layout.ts)。临时缩小容器只影响显示。标题栏导航只获得当前安装实例的 `openSession`，失败后可在原面板重试。
+[手势处理](src/client/panel/panel-layout.tsx)从显示矩形开始，按[几何约束](src/client/panel/layout.ts)限制预览。[布局行为](src/client/behaviors/layout.ts)接收并保存用户提交的调整。临时缩小容器只影响显示。[标题栏操作](src/client/behaviors/actions.ts)通过当前安装实例提供的 `openSession` 跳转，失败后可在原面板重试。
 
 [`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。该组件不绘制界面，只通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
 

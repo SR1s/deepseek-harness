@@ -1,4 +1,4 @@
-/** Floating panel layout for pointer and keyboard gestures. */
+/** Controlled panel layout for pointer and keyboard gestures. */
 import { useCallback, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { useDrag } from '@use-gesture/react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
@@ -27,7 +27,7 @@ type LayoutProps = Pick<AgentChatViewProps,
  * @param props - Controlled layout, constraints and enabled grips.
  * @returns Container ref, bounded panel style and bindings for each enabled grip.
  */
-export function useFloatingLayout(props: LayoutProps) {
+export function usePanelLayout(props: LayoutProps) {
   const { rect, onRectChange, layoutRef, draggable, resizable } = props
   const handles = resizeHandles(resizable)
   const [preview, setPreview] = useState<Preview>()

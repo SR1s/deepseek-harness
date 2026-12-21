@@ -21,8 +21,8 @@ export interface AgentChatLayout {
   readonly displayRect: FloatRect
 }
 
-/** Visibility, selection and interaction options shared by both views. */
-export interface ChatPanelProps {
+/** The owner commits visibility and layout. The view never reads or writes storage. */
+export interface AgentChatViewProps {
   /** Collapsing unmounts the editor and keeps an opened Session retained. */
   open: boolean
   /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
@@ -38,10 +38,6 @@ export interface ChatPanelProps {
   resizable?: boolean | ResizeDirection[]
   icon?: ReactNode
   className?: string
-}
-
-/** The owner commits visibility and layout. The view never reads or writes storage. */
-export interface AgentChatViewProps extends ChatPanelProps {
   /** Desired position and size relative to the positioned parent, before constraints. */
   rect: FloatRect
   /** On release, propose a changed rectangle and its displayed starting point. Ignore to reject. */

@@ -39,7 +39,7 @@ function ControlledChat({ sessionId }: { sessionId: string }) {
 }
 ```
 
-For built-in actions and layout storage, use [`FloatingAgentChatView`](src/client/floating/props.ts). The workspace controls opening, closing and reopening.
+For built-in actions and layout storage, use [`FloatingAgentChatView`](src/client/floating.ts). The workspace controls opening, closing and reopening.
 
 ```tsx ignore-check
 const { FloatingAgentChatView } = ctx.embeddedAgentChat
@@ -80,9 +80,9 @@ An interactive `FloatingAgentChatView` with a `persistenceKey` saves only the fo
 
 DSH discovers the [Host declaration](src/index.ts) and builds the [Client export](src/client/index.ts). They forward to [host.ts](src/host.ts) and [client.tsx](src/client.tsx). The Host needs no services. The [import test](tests/boundaries.host.spec.ts) keeps each side independent and prevents internal modules from importing either entry. Reserve `shared/` for contracts used by both sides.
 
-The [Client entry](src/client.tsx) binds two stable components per installation. Each panel subscribes to that installation's `runtime` and translator `t`. A blank ID clears selection. Other IDs pass through unchanged. Both components retain the selected Session through [`ChatPanel`](src/client/panel/AgentChatView.tsx). [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the official editor. A missing renderer or required service shows an error until the panel reconnects.
+The [Client entry](src/client.tsx) binds a stable [`AgentChatView`](src/client/panel/AgentChatView.tsx) per installation. `FloatingAgentChatView` composes behaviors and renders that view. `AgentChatView` subscribes to the installation's runtime and translations, retains the Session and mounts `AgentChatViewInternal` only while open. A blank ID clears selection. Other IDs pass through unchanged. [Session content](src/client/conversation/SessionContent.tsx) shows connection feedback, handles retries and renders the official editor. A missing renderer or required service shows an error until the panel reconnects.
 
-[Gestures](src/client/panel/floating-layout.tsx) start from the displayed rectangle and apply [geometry constraints](src/client/panel/layout.ts) to previews. [Floating behavior](src/client/floating/behavior.ts) accepts the proposal and calls [layout storage](src/client/floating/layout.ts). Temporary container shrinkage affects display alone. The navigation action receives only the current installation's `openSession` and supports retry in place.
+[Gestures](src/client/panel/panel-layout.tsx) start from the displayed rectangle and apply [geometry constraints](src/client/panel/layout.ts) to previews. [Layout behavior](src/client/behaviors/layout.ts) accepts and saves completed edits. Temporary container shrinkage affects display alone. The [navigation action](src/client/behaviors/actions.ts) uses the current installation's `openSession` and supports retry in place.
 
 [`injectSlots`](src/client/inject-slots.ts) registers [`RendererBridge`](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. The bridge renders no UI. It supplies `SessionProvider` and the bound `renderSlot` through the plugin’s [Runtime](src/client/runtime.ts) until the bridge unmounts or its registration ends. The panel binds its reference and renders the private Session slot in place. That slot calls the official `conversation.content` factory and selects Chat explicitly.
 

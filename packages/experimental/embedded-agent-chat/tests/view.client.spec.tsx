@@ -118,7 +118,8 @@ it('proposes a rectangle once on release and displays only what the owner accept
 it('discards a preview on replacement, grip removal or close and ignores late release', () => {
   const { AgentChatView } = runtime.ctx.embeddedAgentChat
   const onRectChange = vi.fn()
-  const panel = { ...props, onRectChange }
+  const layoutRef = createRef<plugin.AgentChatLayout>()
+  const panel = { ...props, onRectChange, layoutRef }
   const view = render(<AgentChatView {...panel} />)
   const release = startDrag()
   view.rerender(<AgentChatView {...panel} rect={{ ...rect, x: 90 }} />)
@@ -128,8 +129,11 @@ it('discards a preview on replacement, grip removal or close and ignores late re
   view.rerender(<AgentChatView {...panel} rect={{ ...rect, x: 90 }} resizable={false} />)
   expect(screen.getByRole('region').style.width).toBe('300px')
   startDrag()
+  expect(layoutRef.current?.displayRect.x).toBe(130)
   view.rerender(<AgentChatView {...panel} open={false} />)
+  expect(layoutRef.current).toBeNull()
   view.rerender(<AgentChatView {...panel} />)
+  expect(layoutRef.current?.displayRect).toEqual(rect)
   expect(screen.getByRole('region').style.left).toBe('20px')
   expect(onRectChange).not.toHaveBeenCalled()
 })

@@ -1,12 +1,12 @@
 /** Session retention outlives the visible panel and its gesture state. */
-import { useEffect, useId, type PropsWithChildren } from 'react'
+import { useEffect, useId, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { SessionContent } from '../conversation/SessionContent.tsx'
-import type { AgentChatDependencies } from '../runtime.ts'
+import { selectedSessionId, type AgentChatDependencies } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
-import { Grip, useFloatingLayout } from './floating-layout.tsx'
+import { Grip, usePanelLayout } from './panel-layout.tsx'
 import type { AgentChatAction, AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'
 
@@ -14,22 +14,29 @@ import css from './panel.module.css'
 // so sibling panels ignore it too. No DOM nodes or panel instances are retained.
 const panelPresses = new WeakSet<PointerEvent>()
 
-type PanelProps = Omit<AgentChatViewProps, 'sessionId'> & AgentChatDependencies & { sessionId: SessionId | undefined }
-
 /**
- * Retain the selected Session independently of panel visibility.
- * @param props - Controlled view inputs and the installation's current dependencies.
- * @returns The visible panel or null while collapsed.
+ * Bind the view once per installation. Session retention continues while the editor is hidden.
+ * @param store - Runtime and translations for this installation.
+ * @returns The controlled view exposed to workspace plugins.
  */
-export function ChatPanel(props: PanelProps) {
-  const session = useChatSession(props.runtime, props.sessionId, props.open)
-  if (!props.open) return null
-  return <VisiblePanel {...props} {...session} />
+export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies>) {
+  const subscribe = store.subscribe.bind(store)
+  const getSnapshot = store.getSnapshot.bind(store)
+
+  return function AgentChatView({ open, sessionId: id, ...props }: AgentChatViewProps) {
+    const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+    const sessionId = selectedSessionId(id)
+    const session = useChatSession(runtime, sessionId, open)
+    if (!open) return null
+    return <AgentChatViewInternal {...props} runtime={runtime} t={t} sessionId={sessionId} {...session} />
+  }
 }
 
-function VisiblePanel(props: PanelProps & ReturnType<typeof useChatSession>) {
+type AgentChatViewInternalProps = Omit<AgentChatViewProps, 'open' | 'sessionId'> & ComponentProps<typeof SessionContent>
+
+function AgentChatViewInternal(props: AgentChatViewInternalProps) {
   const { onOutsidePointerDown, title, icon, draggable, className, actions, alert, runtime, t, sessionId, result, retry } = props
-  const { containerRef, panelStyle, resizeHandles, gripProps } = useFloatingLayout(props)
+  const { containerRef, panelStyle, resizeHandles, gripProps } = usePanelLayout(props)
   const titleId = useId()
 
   useEffect(function listenForOutsidePresses() {
@@ -82,7 +89,7 @@ function VisiblePanel(props: PanelProps & ReturnType<typeof useChatSession>) {
 type PanelHeadingProps = PropsWithChildren<{
   draggable: AgentChatViewProps['draggable']
   moveLabel: string
-  gripProps: ReturnType<typeof useFloatingLayout>['gripProps']
+  gripProps: ReturnType<typeof usePanelLayout>['gripProps']
 }>
 
 function PanelHeading({ draggable, moveLabel, gripProps, children }: PanelHeadingProps) {

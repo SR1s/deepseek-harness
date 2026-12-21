@@ -290,6 +290,7 @@ it('keeps selection and draft ownership in the controlled workspace across layou
   expect(count(id)).toBe(1)
   view.rerender(workspace(50))
   expect(input()).toBeTruthy()
+  expect(input()).not.toBe(editor)
   expect(retain).toHaveBeenCalledOnce()
   view.unmount()
   expect(count(id)).toBe(0)

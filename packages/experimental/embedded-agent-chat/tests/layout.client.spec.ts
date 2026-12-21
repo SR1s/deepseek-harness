@@ -2,8 +2,8 @@
 /** Layout constraints for pointer gestures, keyboard steps and restored storage. */
 import { afterEach, expect, it, vi } from 'vitest'
 import { clampRect, resizeHandles, transformRect } from '../src/client/panel/layout.ts'
-import { initialRect, layoutStorageKey, saveRect } from '../src/client/floating/layout.ts'
-import type { FloatingAgentChatViewProps } from '../src/client/floating/props.ts'
+import { initialRect, layoutStorageKey, saveRect } from '../src/client/behaviors/layout.ts'
+import type { FloatingAgentChatViewProps } from '../src/client/floating.ts'
 import type { ResizeDirection } from '../src/client/panel/props.ts'
 
 const props: FloatingAgentChatViewProps = {
