@@ -9,6 +9,16 @@ import type { AgentChatDependencies } from '../runtime.ts'
 export type ResizeDirection =
   'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 
+/** Enable all handles, disable resizing or select individual handles. */
+export type Resizable = boolean | ResizeDirection[]
+
+/** Panel dimensions in CSS pixels, subject to the parent bounds. */
+export interface SizeConstraints {
+  /** The parent and maximum size take precedence over a larger minimum. */
+  minSize?: Size
+  maxSize?: Size
+}
+
 /** One title bar button. The owner supplies a stable ID and localized accessible name and tooltip. */
 export interface AgentChatAction {
   id: string
@@ -25,17 +35,17 @@ export interface AgentChatLayout {
 }
 
 /** Inputs for a mounted view, including the installation and its current Session. */
-export interface AgentChatViewInternalProps extends AgentChatDependencies, ReturnType<typeof useChatSession> {
+export interface AgentChatViewInternalProps extends
+  AgentChatDependencies,
+  ReturnType<typeof useChatSession>,
+  SizeConstraints {
   sessionId: SessionId | undefined
   /** Visible level-two heading and accessible name of this panel. */
   title: string
-  /** The parent and maximum size take precedence over a larger minimum. */
-  minSize?: Size
-  maxSize?: Size
   /** Enable movement with the title or arrow keys. Defaults to false. */
   draggable?: boolean
   /** True enables all eight handles. Defaults to false. */
-  resizable?: boolean | ResizeDirection[]
+  resizable?: Resizable
   icon?: ReactNode
   className?: string
   /** Desired position and size relative to the positioned parent, before constraints. */
@@ -52,11 +62,25 @@ export interface AgentChatViewInternalProps extends AgentChatDependencies, Retur
   alert?: string
 }
 
+/** Inputs passed through to the panel without binding the installation or converting the Session ID. */
+export const agentChatViewPropsKeys = [
+  'title',
+  'minSize',
+  'maxSize',
+  'draggable',
+  'resizable',
+  'icon',
+  'className',
+  'rect',
+  'onRectChange',
+  'layoutRef',
+  'onOutsidePointerDown',
+  'actions',
+  'alert',
+] as const satisfies readonly (keyof AgentChatViewInternalProps)[]
+
 /** The owner commits visibility and layout. The view never reads or writes storage. */
-export interface AgentChatViewProps extends Pick<AgentChatViewInternalProps,
-  | 'title' | 'minSize' | 'maxSize' | 'draggable' | 'resizable' | 'icon' | 'className'
-  | 'rect' | 'onRectChange' | 'layoutRef' | 'onOutsidePointerDown' | 'actions' | 'alert'
-> {
+export interface AgentChatViewProps extends Pick<AgentChatViewInternalProps, typeof agentChatViewPropsKeys[number]> {
   /** Collapsing unmounts the editor and keeps an opened Session retained. */
   open: boolean
   /** Blank selects no Session. Other IDs are matched exactly, including spaces. */

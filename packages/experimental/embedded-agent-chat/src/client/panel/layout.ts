@@ -1,6 +1,6 @@
 /** Panel geometry in the positioned parent's coordinate system. */
 import { movedRect, type FloatRect, type Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
-import type { AgentChatViewInternalProps, ResizeDirection } from './props.ts'
+import type { Resizable, ResizeDirection, SizeConstraints } from './props.ts'
 
 const directions: ResizeDirection[] = [
   'top',
@@ -13,14 +13,12 @@ const directions: ResizeDirection[] = [
   'bottom-right',
 ]
 
-type Constraints = Pick<AgentChatViewInternalProps, 'minSize' | 'maxSize'>
-
 /**
  * Resolve handles in a stable order and drop duplicates.
  * @param resizable - All, selected or no resize directions.
  * @returns Enabled handles.
  */
-export function resizeHandles(resizable: AgentChatViewInternalProps['resizable']): ResizeDirection[] {
+export function resizeHandles(resizable: Resizable | undefined): ResizeDirection[] {
   if (resizable === true) return directions
   if (!resizable) return []
   return directions.filter(edge => resizable.includes(edge))
@@ -48,7 +46,7 @@ function placeRect(rect: FloatRect, containerSize: Size): FloatRect {
  * @param props - Minimum and maximum panel dimensions.
  * @returns The nearest position and size that fit.
  */
-export function clampRect(rect: FloatRect, containerSize: Size, props: Constraints): FloatRect {
+export function clampRect(rect: FloatRect, containerSize: Size, props: SizeConstraints): FloatRect {
   const { minSize, maxSize } = props
   const width = clampLength(rect.width, containerSize.width, minSize?.width, maxSize?.width)
   const height = clampLength(rect.height, containerSize.height, minSize?.height, maxSize?.height)
@@ -70,7 +68,7 @@ export interface PanelTransform {
  * @param props - Minimum and maximum panel dimensions.
  * @returns The bounded rectangle for this gesture.
  */
-export function transformRect(transform: PanelTransform, containerSize: Size, props: Constraints): FloatRect {
+export function transformRect(transform: PanelTransform, containerSize: Size, props: SizeConstraints): FloatRect {
   const { start, handle, dx, dy } = transform
   if (handle === 'move') return clampRect(movedRect(start, dx, dy), containerSize, props)
 

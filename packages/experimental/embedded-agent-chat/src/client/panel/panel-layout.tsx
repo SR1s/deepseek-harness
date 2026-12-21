@@ -18,9 +18,17 @@ function sameRect(a: FloatRect, b: FloatRect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 }
 
-type LayoutProps = Pick<AgentChatViewInternalProps,
-  'rect' | 'onRectChange' | 'layoutRef' | 'minSize' | 'maxSize' | 'draggable' | 'resizable'
->
+const layoutPropsKeys = [
+  'rect',
+  'onRectChange',
+  'layoutRef',
+  'minSize',
+  'maxSize',
+  'draggable',
+  'resizable',
+] as const satisfies readonly (keyof AgentChatViewInternalProps)[]
+
+type LayoutProps = Pick<AgentChatViewInternalProps, typeof layoutPropsKeys[number]>
 
 /**
  * Constrain the owner's rectangle for display and discard previews when the panel closes.

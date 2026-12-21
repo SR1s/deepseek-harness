@@ -12,6 +12,7 @@ import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Conversation } from '../src/client/conversation/Conversation.tsx'
+import { agentChatViewPropsKeys } from '../src/client/panel/props.ts'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -137,11 +138,16 @@ it('keeps the browser service absent when only the Host entry is mounted', async
   expect(runtime.ctx.get('embeddedAgentChat')).toBeUndefined()
 })
 
+it('keeps the installation and bound Session fields out of the view keys', () => {
+  for (const key of ['runtime', 't', 'sessionId', 'result', 'retry']) {
+    expect(agentChatViewPropsKeys).not.toContain(key)
+  }
+})
+
 it('exposes only the two bound views and shows a controlled fallback before services are ready', async () => {
   await runtime.mount(plugin)
   expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView', 'FloatingAgentChatView'])
-  expect(plugin).not.toHaveProperty('AgentChatView')
-  expect(plugin).not.toHaveProperty('FloatingAgentChatView')
+  expect(Object.keys(plugin).sort()).toEqual(['apply', 'inject'])
   const { AgentChatView, FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   expectTypeOf<ComponentProps<typeof AgentChatView>>().toEqualTypeOf<plugin.AgentChatViewProps>()
   expectTypeOf<ComponentProps<typeof FloatingAgentChatView>>().toEqualTypeOf<plugin.FloatingAgentChatViewProps>()

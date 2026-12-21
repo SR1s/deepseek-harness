@@ -11,9 +11,6 @@ import { injectSlots } from './client/inject-slots.ts'
 import { bindChatText } from './client/locales.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
-export type { FloatingAgentChatViewProps } from './client/floating.tsx'
-export type { AgentChatAction, AgentChatLayout, AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
-
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The panel subscribes to this installation's runtime and translations. */
