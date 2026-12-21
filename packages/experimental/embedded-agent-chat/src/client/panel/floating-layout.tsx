@@ -1,70 +1,85 @@
 /** Floating panel layout for pointer and keyboard gestures. */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { useDrag } from '@use-gesture/react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
-import { clampRect, initialRect, layoutControls, saveRect, transformRect, type PanelTransform } from './layout.ts'
+import { clampRect, resizeHandles, transformRect, type PanelTransform } from './layout.ts'
 import type { AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'
 
-type GesturePhase = 'preview' | 'commit' | 'cancel'
+type GesturePhase = 'start' | 'preview' | 'commit' | 'cancel'
+
+interface Preview {
+  handle: PanelTransform['handle']
+  start: FloatRect
+  rect: FloatRect
+}
+
+function sameRect(a: FloatRect, b: FloatRect): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+}
+
+type LayoutProps = Pick<AgentChatViewProps,
+  'rect' | 'onRectChange' | 'layoutRef' | 'minSize' | 'maxSize' | 'draggable' | 'resizable'
+>
 
 /**
- * Keep the panel layout across collapses and Session changes.
- * @param props - Visibility, layout constraints, interaction options and persistence namespace.
+ * Constrain the owner's rectangle for display and discard previews when the panel closes.
+ * @param props - Controlled layout, constraints and enabled grips.
  * @returns Container ref, bounded panel style and bindings for each enabled grip.
  */
-export function useFloatingLayout(props: AgentChatViewProps) {
-  const { open } = props
-  const { resizeHandles, storageKey } = layoutControls(props)
-  const [layout, setLayout] = useState(() => ({ storageKey, rect: initialRect(props, storageKey) }))
-  const [containerSize, setContainerSize] = useState<Size>()
-  const containerRef = useRef<HTMLDivElement>(null)
+export function useFloatingLayout(props: LayoutProps) {
+  const { rect, onRectChange, layoutRef, draggable, resizable } = props
+  const handles = resizeHandles(resizable)
+  const [preview, setPreview] = useState<Preview>()
+  const [containerSize, setContainerSize] = useState<Size>({ width: 0, height: 0 })
 
-  // Switch layouts before the previous namespace's rectangle can reach the DOM.
-  if (layout.storageKey !== storageKey) {
-    setLayout({ storageKey, rect: initialRect(props, storageKey) })
+  // Measure before first paint. Both gesture limits and the displayed position use these bounds.
+  const containerRef = useCallback(function observeContainer(container: HTMLDivElement) {
+    const measure = (): void => {
+      setContainerSize({ width: container.clientWidth, height: container.clientHeight })
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  const bounded = clampRect(rect, containerSize, props)
+  if (preview) {
+    const enabled = preview.handle === 'move' ? draggable : handles.includes(preview.handle)
+    if (!enabled || !sameRect(preview.start, bounded)) setPreview(undefined)
   }
-
-  // Each open mounts a new container. Measure it before paint and disconnect on collapse.
-  useLayoutEffect(
-    function observeContainer() {
-      const container = containerRef.current
-      if (!container) return
-
-      const measure = (): void => {
-        setContainerSize({ width: container.clientWidth, height: container.clientHeight })
-      }
-
-      measure()
-      const observer = new ResizeObserver(measure)
-      observer.observe(container)
-      return () => {
-        observer.disconnect()
-      }
-    },
-    [open],
-  )
 
   function updateRect(transform: PanelTransform, phase: GesturePhase): void {
+    if (!containerSize.width || !containerSize.height) return
+    // Ignore late events after a controlled update or the loss of a grip.
+    if (phase !== 'start' && preview?.start !== transform.start) return
     if (phase === 'cancel') {
-      setLayout({ storageKey, rect: transform.start })
+      setPreview(undefined)
       return
     }
-    if (!containerSize?.width || !containerSize.height) return
 
-    const rect = transformRect(transform, containerSize, props)
-    setLayout({ storageKey, rect })
-    if (phase === 'commit') saveRect(storageKey, rect)
+    const next = transformRect(transform, containerSize, props)
+    if (phase === 'commit') {
+      setPreview(undefined)
+      if (!sameRect(next, transform.start)) onRectChange?.(next, transform.start)
+      return
+    }
+    setPreview({ handle: transform.handle, start: transform.start, rect: next })
   }
 
-  const rect = containerSize ? clampRect(layout.rect, containerSize, props) : layout.rect
-  const { x, y, width, height } = rect
+  const displayRect = preview ? clampRect(preview.rect, containerSize, props) : bounded
+  useImperativeHandle(layoutRef, () => ({ containerSize, displayRect }), [containerSize, displayRect])
+  const { x, y, width, height } = displayRect
 
   return {
     containerRef,
     panelStyle: { left: x, top: y, width, height },
-    resizeHandles,
-    gripProps: { rect, onTransform: updateRect },
+    resizeHandles: handles,
+    gripProps: { rect: displayRect, onTransform: updateRect },
   }
 }
 
@@ -97,7 +112,10 @@ export function Grip({
 
     // The gesture library also marks native cancellation and capture loss as the last event.
     const interrupted = canceled || event.type.endsWith('cancel') || event.type === 'lostpointercapture'
-    const phase = interrupted ? 'cancel' : last ? 'commit' : 'preview'
+    let phase: GesturePhase = 'preview'
+    if (interrupted) phase = 'cancel'
+    else if (last) phase = 'commit'
+    else if (first) phase = 'start'
     onTransform({ start: startRectRef.current, handle, dx, dy }, phase)
   })
 

@@ -13,58 +13,17 @@ const directions: ResizeDirection[] = [
   'bottom-right',
 ]
 
-/**
- * Pick enabled handles and opt into storage only for interactive panels.
- * @param props - Movement, resize directions and storage namespace.
- * @returns Enabled handles and the optional layout storage key.
- */
-export function layoutControls(props: AgentChatViewProps): {
-  resizeHandles: ResizeDirection[]
-  storageKey: string | undefined
-} {
-  const { draggable, resizable, persistenceKey } = props
-  const resizeHandles =
-    resizable === true ? directions : resizable ? directions.filter(edge => resizable.includes(edge)) : []
-  const storageKey =
-    persistenceKey && (draggable || resizeHandles.length > 0) ? `dsh.embedded-agent-chat.${persistenceKey}` : undefined
-  return { resizeHandles, storageKey }
-}
+type Constraints = Pick<AgentChatViewProps, 'minSize' | 'maxSize'>
 
 /**
- * Read only a complete, finite rectangle. Storage is optional even when configured.
- * @param props - Initial position and size for a missing or invalid layout.
- * @param storageKey - Storage key for an interactive panel.
- * @returns A rectangle in parent coordinates, before applying current bounds.
+ * Resolve handles in a stable order and drop duplicates.
+ * @param resizable - All, selected or no resize directions.
+ * @returns Enabled handles.
  */
-export function initialRect(props: AgentChatViewProps, storageKey: string | undefined): FloatRect {
-  if (storageKey) {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as FloatRect | null
-      if (saved) {
-        const { x, y, width, height } = saved
-        if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0) {
-          return { x, y, width, height }
-        }
-      }
-    } catch (_unreadableLayout) {
-      // Blocked storage and malformed JSON both fall back to the caller's defaults.
-    }
-  }
-  return { ...(props.initialPosition ?? { x: 0, y: 0 }), ...(props.initialSize ?? { width: 560, height: 600 }) }
-}
-
-/**
- * Persist a completed gesture without putting storage on the rendering path.
- * @param storageKey - Optional layout storage key.
- * @param rect - Final position and dimensions.
- */
-export function saveRect(storageKey: string | undefined, rect: FloatRect): void {
-  if (!storageKey) return
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(rect))
-  } catch (_storageUnavailable) {
-    // The in-memory rectangle remains usable with blocked or full storage.
-  }
+export function resizeHandles(resizable: AgentChatViewProps['resizable']): ResizeDirection[] {
+  if (resizable === true) return directions
+  if (!resizable) return []
+  return directions.filter(edge => resizable.includes(edge))
 }
 
 function clampLength(length: number, available: number, min = 1, max = available): number {
@@ -83,13 +42,13 @@ function placeRect(rect: FloatRect, containerSize: Size): FloatRect {
 }
 
 /**
- * Fit a saved or current layout inside the container.
+ * Fit a requested layout inside the container.
  * @param rect - Panel position and size before applying current constraints.
  * @param containerSize - Available space in the workspace.
  * @param props - Minimum and maximum panel dimensions.
  * @returns The nearest position and size that fit.
  */
-export function clampRect(rect: FloatRect, containerSize: Size, props: AgentChatViewProps): FloatRect {
+export function clampRect(rect: FloatRect, containerSize: Size, props: Constraints): FloatRect {
   const { minSize, maxSize } = props
   const width = clampLength(rect.width, containerSize.width, minSize?.width, maxSize?.width)
   const height = clampLength(rect.height, containerSize.height, minSize?.height, maxSize?.height)
@@ -111,7 +70,7 @@ export interface PanelTransform {
  * @param props - Minimum and maximum panel dimensions.
  * @returns The bounded rectangle for this gesture.
  */
-export function transformRect(transform: PanelTransform, containerSize: Size, props: AgentChatViewProps): FloatRect {
+export function transformRect(transform: PanelTransform, containerSize: Size, props: Constraints): FloatRect {
   const { start, handle, dx, dy } = transform
   if (handle === 'move') return clampRect(movedRect(start, dx, dy), containerSize, props)
 

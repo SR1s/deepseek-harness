@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Real Cordis scopes, Slot declarations and controlled Session opening barriers. */
-import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { useLayoutEffect, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
@@ -11,6 +11,7 @@ import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Conversation } from '../src/client/conversation/Conversation.tsx'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -122,11 +123,11 @@ async function setup(panelScope = runtime.ctx) {
   )
   const feature = panelScope.plugin(plugin)
   await feature.await()
-  const { AgentChatView } = ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = ctx.embeddedAgentChat
   const retain = vi.spyOn(sessions, 'retain')
   const count = (id: SessionId) => sessions.retainInfo(id).getSnapshot().referenceCount
   const panel = (sessionId: string | null, open = true, key?: string) => (
-    <AgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
+    <FloatingAgentChatView key={key} open={open} sessionId={sessionId} title="Task" onOpenChange={onOpenChange} />
   )
   return { feature, panel, connect, disconnect, removeChat, count, retain }
 }
@@ -136,28 +137,29 @@ it('keeps the browser service absent when only the Host entry is mounted', async
   expect(runtime.ctx.get('embeddedAgentChat')).toBeUndefined()
 })
 
-it('exposes only the bound view and shows a controlled fallback before services are ready', async () => {
+it('exposes only the two bound views and shows a controlled fallback before services are ready', async () => {
   await runtime.mount(plugin)
-  expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView'])
+  expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView', 'FloatingAgentChatView'])
   expect(plugin).not.toHaveProperty('AgentChatView')
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  expect(plugin).not.toHaveProperty('FloatingAgentChatView')
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   const props = { title: 'Task', onOpenChange, sessionId: 'a' }
-  const view = render(<AgentChatView {...props} open />)
+  const view = render(<FloatingAgentChatView {...props} open />)
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')
   fireEvent.click(screen.getByRole('button', { name: '收起' }))
   expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, 'collapse-button')
   expect(screen.getByRole('region')).toBeDefined()
-  view.rerender(<AgentChatView {...props} open={false} />)
+  view.rerender(<FloatingAgentChatView {...props} open={false} />)
   expect(view.container.childElementCount).toBe(0)
 })
 
 it('labels each fixed or draggable panel with its own heading even when titles match', async () => {
   await runtime.mount(plugin)
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   render(
     <>
-      <AgentChatView open title="Task" onOpenChange={onOpenChange} icon={<span>Icon</span>} />
-      <AgentChatView open title="Task" onOpenChange={onOpenChange} draggable />
+      <FloatingAgentChatView open title="Task" onOpenChange={onOpenChange} icon={<span>Icon</span>} />
+      <FloatingAgentChatView open title="Task" onOpenChange={onOpenChange} draggable />
     </>,
   )
 
@@ -171,14 +173,14 @@ it('labels each fixed or draggable panel with its own heading even when titles m
 
 it('leaves both panels open for presses in either panel and its portals, including selections ending outside', async () => {
   await runtime.mount(plugin)
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   const other = vi.fn()
   const action = vi.fn()
   const menu = createPortal(<button onClick={action}>Menu item</button>, document.body)
   render(
     <>
-      <AgentChatView open title="First" onOpenChange={onOpenChange} icon={menu} />
-      <AgentChatView open title="Second" onOpenChange={other} />
+      <FloatingAgentChatView open title="First" onOpenChange={onOpenChange} icon={menu} />
+      <FloatingAgentChatView open title="Second" onOpenChange={other} />
     </>,
   )
   const item = screen.getByText('Menu item')
@@ -200,12 +202,12 @@ it('leaves both panels open for presses in either panel and its portals, includi
 
 it('requests collapse once per outside press only while mounted and open, without consuming the click', async () => {
   await runtime.mount(plugin)
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   const action = vi.fn()
   const workspace = (open: boolean) => (
     <>
       <button onClick={action}>Workspace</button>
-      <AgentChatView open={open} title="Task" onOpenChange={onOpenChange} />
+      <FloatingAgentChatView open={open} title="Task" onOpenChange={onOpenChange} />
     </>
   )
   const view = render(workspace(true), { reactStrictMode: true })
@@ -232,7 +234,7 @@ it('keeps panels in the same React tree bound to their own Client installations'
   const other = await SlotTestRuntime.create()
   onTestFinished(() => other.dispose())
   await other.mount(plugin)
-  const { AgentChatView: OtherChat } = other.ctx.embeddedAgentChat
+  const { FloatingAgentChatView: OtherChat } = other.ctx.embeddedAgentChat
   const view = renderWorkspace(
     <>
       {panel(id)}
@@ -247,6 +249,84 @@ it('keeps panels in the same React tree bound to their own Client installations'
   expect(other.sessions.retainInfo(id).getSnapshot().referenceCount).toBe(0)
   view.unmount()
   expect(count(id)).toBe(0)
+})
+
+it('keeps selection and draft ownership in the controlled workspace across layout edits', async () => {
+  const { count, retain } = await setup()
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const id = await runtime.sessions.add({ id: 'controlled', snapshot: { blank: false, openState: 'open' } })
+  // The embedded variant has no workspace picker. Exercise the factory input directly.
+  const content = vi.fn<(input: conversation.ConversationContentInputProps) => void>()
+  runtime.slots.register(
+    { name: 'embeddedAgentChat.conversation', priority: -1 },
+    (props: ComponentProps<typeof Conversation>) => (
+      <Conversation
+        {...props}
+        renderFactorySlot={(name, input, options) => {
+          if (name === 'conversation.content') content(input as conversation.ConversationContentInputProps)
+          return props.renderFactorySlot(name, input, options)
+        }}
+      />
+    ),
+  )
+  const workspace = (x: number, open = true) => (
+    <AgentChatView title="Task" sessionId={id} open={open} rect={{ x, y: 0, width: 400, height: 350 }} />
+  )
+  const view = renderWorkspace(workspace(0))
+  const input = () => view.container.querySelector('[data-composer-input]')
+  await waitFor(() => {
+    expect(input()).toBeTruthy()
+  })
+  const editor = input()
+  const adopt = vi.fn()
+  const { workspaceId } = await runtime.workspaces.create({ path: '/example' })
+  await content.mock.calls[0]![0].onWorkspaceSelected(workspaceId, adopt)
+  expect(adopt).not.toHaveBeenCalled()
+  expect(openSession).not.toHaveBeenCalled()
+  view.rerender(workspace(50))
+  expect(input()).toBe(editor)
+  view.rerender(workspace(50, false))
+  expect(input()).toBeNull()
+  expect(count(id)).toBe(1)
+  view.rerender(workspace(50))
+  expect(input()).toBeTruthy()
+  expect(retain).toHaveBeenCalledOnce()
+  view.unmount()
+  expect(count(id)).toBe(0)
+})
+
+it('routes navigation to the replacement service and preserves the panel layout', async () => {
+  const { disconnect, count, retain } = await setup()
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  const id = await runtime.sessions.add({ id: 'selected', snapshot: { openState: 'open' } })
+  const next = vi.fn()
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(700)
+  renderWorkspace(<FloatingAgentChatView open title="Task" sessionId={id} draggable onOpenChange={onOpenChange} />)
+  const region = screen.getByRole('region')
+  const button = screen.getByRole('button', { name: 'Open full session' })
+  const grip = screen.getByLabelText('Move panel with arrow keys')
+  fireEvent.keyDown(grip, { key: 'ArrowRight' })
+  fireEvent.keyUp(grip, { key: 'ArrowRight' })
+  fireEvent.click(button)
+  expect(openSession).toHaveBeenCalledExactlyOnceWith(id)
+  await act(async () => {
+    disconnect()
+  })
+  expect(button.hasAttribute('disabled')).toBe(true)
+  expect(count(id)).toBe(0)
+  await act(async () => {
+    runtime.ctx.provide('uiWorkspace', { openSession: next })
+  })
+  await waitFor(() => {
+    expect(count(id)).toBe(1)
+  })
+  fireEvent.click(button)
+  expect(openSession).toHaveBeenCalledOnce()
+  expect(next).toHaveBeenCalledExactlyOnceWith(id)
+  expect(retain).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('region')).toBe(region)
+  expect(region.style.left).toBe('10px')
 })
 
 it('registers only while both the Chat flow and shell overlay are declared', async () => {
@@ -484,8 +564,8 @@ it('renders both plugin slots and allows navigation with no locale service or re
   ctx.provide('uiConversation', {})
   await runtime.mount(plugin)
   const id = await sessions.add({ id: 'local', snapshot: { openState: 'loading' } })
-  const { AgentChatView } = ctx.embeddedAgentChat
-  renderWorkspace(<AgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />)
+  const { FloatingAgentChatView } = ctx.embeddedAgentChat
+  renderWorkspace(<FloatingAgentChatView open onOpenChange={onOpenChange} title="Task" sessionId={id} />)
   await screen.findByText('正在连接会话…')
   await sessions.updateSessionSnapshot(id, (draft) => {
     draft.openState = 'error'
@@ -621,7 +701,7 @@ it('keeps Composer events in the workspace React tree across a renderer replacem
     expect(editor()).toBeTruthy()
   })
   const first = editor()!
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   const region = screen.getByRole('region')
   // React capture follows the component tree even when a portal puts its DOM inside this div.
   fireEvent.click(first)
@@ -633,7 +713,7 @@ it('keeps Composer events in the workspace React tree across a renderer replacem
   await waitFor(() => {
     expect(editor()).toBeTruthy()
   })
-  expect(runtime.ctx.embeddedAgentChat.AgentChatView).toBe(AgentChatView)
+  expect(runtime.ctx.embeddedAgentChat.FloatingAgentChatView).toBe(FloatingAgentChatView)
   expect(screen.getByRole('region')).toBe(region)
   expect(first.isConnected).toBe(false)
   expect(count(id)).toBe(1)
@@ -732,14 +812,14 @@ it.each([
   ['move', 'lostPointerCapture', 'left', '60px'],
 ] as const)('rolls back %s on %s without saving the preview', async (handle, cancel, property, preview) => {
   await runtime.mount(plugin)
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
   const key = 'dsh.embedded-agent-chat.cancel'
   const saved = JSON.stringify({ x: 20, y: 30, width: 300, height: 200 })
   localStorage.setItem(key, saved)
   const persist = vi.spyOn(Storage.prototype, 'setItem')
-  render(<AgentChatView open onOpenChange={onOpenChange} title="Task" persistenceKey="cancel" draggable resizable />)
+  render(<FloatingAgentChatView open onOpenChange={onOpenChange} title="Task" persistenceKey="cancel" draggable resizable />)
   const panel = screen.getByRole('region')
   const grip = panel.querySelector<HTMLElement>(`[data-handle="${handle}"]`)!
   grip.setPointerCapture = vi.fn()
@@ -755,9 +835,9 @@ it.each([
 
 it('persists only completed gestures, changes namespaces and ignores input in a zero-size parent', async () => {
   await runtime.mount(plugin)
-  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   const renderPanel = (key: string) => (
-    <AgentChatView
+    <FloatingAgentChatView
       open
       title="Task"
       onOpenChange={onOpenChange}
@@ -778,7 +858,7 @@ it('persists only completed gestures, changes namespaces and ignores input in a 
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600)
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
   localStorage.setItem('dsh.embedded-agent-chat.visible', JSON.stringify({ x: 14, y: 30, width: 310, height: 225 }))
-  rerender(<AgentChatView open={false} title="Task" onOpenChange={onOpenChange} />)
+  rerender(<FloatingAgentChatView open={false} title="Task" onOpenChange={onOpenChange} />)
   rerender(renderPanel('visible'))
   expect(panel.isConnected).toBe(false)
   const title = screen.getByLabelText('用方向键移动面板')

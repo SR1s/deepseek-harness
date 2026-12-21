@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'embeddedAgentChat'],
       apply(ctx) {
-        const { AgentChatView } = ctx.embeddedAgentChat
+        const { FloatingAgentChatView } = ctx.embeddedAgentChat
         function Workspace() {
           const [open, setOpen] = useState(true)
           const [sessionId, select] = useState(null)
@@ -42,7 +42,7 @@ window.__ModuleLoader__.load({
               },
               'Invalid',
             ),
-            h(AgentChatView, {
+            h(FloatingAgentChatView, {
               open,
               onOpenChange: setOpen,
               sessionId,

@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-rc.2/embedded-agent-chat/guide.md
+/:
+  en: 8e1f0d0e332a100f
+  zh: 42b638d42a1c2bb0
+/choose-a-controlled-or-floating-embedded-chat-panel:
+  en: c52211863d963384
+  zh: 5ba8fc81ab2a57ad
+/choose-a-controlled-or-floating-embedded-chat-panel/change:
+  en: 41b1bc56d23a3bc8
+  zh: 7434d92fbf1370d4
+/choose-a-controlled-or-floating-embedded-chat-panel/migration:
+  en: ec36a6a97df94f38
+  zh: 5fc44fcfe217dd2b

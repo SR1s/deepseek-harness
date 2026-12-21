@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /** Layout constraints for pointer gestures, keyboard steps and restored storage. */
 import { afterEach, expect, it, vi } from 'vitest'
-import { clampRect, initialRect, layoutControls, saveRect, transformRect } from '../src/client/panel/layout.ts'
-import type { AgentChatViewProps, ResizeDirection } from '../src/client/panel/props.ts'
+import { clampRect, resizeHandles, transformRect } from '../src/client/panel/layout.ts'
+import { initialRect, layoutStorageKey, saveRect } from '../src/client/floating/layout.ts'
+import type { FloatingAgentChatViewProps } from '../src/client/floating/props.ts'
+import type { ResizeDirection } from '../src/client/panel/props.ts'
 
-const props: AgentChatViewProps = {
+const props: FloatingAgentChatViewProps = {
   open: true,
   onOpenChange: vi.fn(),
   title: 'Title',
@@ -23,9 +25,9 @@ afterEach(() => {
 })
 
 it('anchors the opposite edges at every handle and constrains each size independently', () => {
-  const { resizeHandles } = layoutControls({ ...props, resizable: true })
-  expect(resizeHandles).toHaveLength(8)
-  for (const handle of resizeHandles) {
+  const handles = resizeHandles(true)
+  expect(handles).toHaveLength(8)
+  for (const handle of handles) {
     const dx = handle.includes('left') ? -500 : 500
     const dy = handle.includes('top') ? -500 : 500
     const grow = transformRect({ start, handle, dx, dy }, containerSize, props)
@@ -41,7 +43,7 @@ it('anchors the opposite edges at every handle and constrains each size independ
     }
   }
   const restricted: ResizeDirection[] = ['top', 'left', 'top-left']
-  expect(layoutControls({ ...props, resizable: restricted }).resizeHandles).toEqual(restricted)
+  expect(resizeHandles(restricted)).toEqual(restricted)
 })
 
 it('keeps a panel inside even a parent smaller than its minimum', () => {
@@ -75,13 +77,13 @@ it('caps a resize at the container even when the starting corner is outside it',
 })
 
 it('restores only coordinates and dimensions for interactive panels with a namespace', () => {
-  const { storageKey } = layoutControls({ ...props, draggable: true })
+  const storageKey = layoutStorageKey({ ...props, draggable: true })
   expect(storageKey).toBeTruthy()
   expect(initialRect(props, storageKey)).toEqual({ x: 10, y: 12, width: 400, height: 350 })
-  expect(layoutControls({ ...props, resizable: ['top'] }).storageKey).toBe(storageKey)
-  expect(layoutControls({ ...props, resizable: [] }).storageKey).toBeUndefined()
-  expect(layoutControls(props).storageKey).toBeUndefined()
-  expect(layoutControls({ ...props, draggable: true, persistenceKey: '' }).storageKey).toBeUndefined()
+  expect(layoutStorageKey({ ...props, resizable: ['top'] })).toBe(storageKey)
+  expect(layoutStorageKey({ ...props, resizable: [] })).toBeUndefined()
+  expect(layoutStorageKey(props)).toBeUndefined()
+  expect(layoutStorageKey({ ...props, draggable: true, persistenceKey: '' })).toBeUndefined()
   saveRect(storageKey, start)
   expect(JSON.parse(localStorage.getItem(storageKey!)!)).toEqual(start)
   expect(initialRect(props, storageKey)).toEqual(start)
