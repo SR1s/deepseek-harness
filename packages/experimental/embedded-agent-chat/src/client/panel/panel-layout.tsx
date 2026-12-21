@@ -3,7 +3,7 @@ import { useCallback, useImperativeHandle, useRef, useState, type ReactNode } fr
 import { useDrag } from '@use-gesture/react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import { clampRect, resizeHandles, transformRect, type PanelTransform } from './layout.ts'
-import type { AgentChatViewProps } from './props.ts'
+import type { AgentChatViewInternalProps } from './props.ts'
 import css from './panel.module.css'
 
 type GesturePhase = 'start' | 'preview' | 'commit' | 'cancel'
@@ -18,7 +18,7 @@ function sameRect(a: FloatRect, b: FloatRect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 }
 
-type LayoutProps = Pick<AgentChatViewProps,
+type LayoutProps = Pick<AgentChatViewInternalProps,
   'rect' | 'onRectChange' | 'layoutRef' | 'minSize' | 'maxSize' | 'draggable' | 'resizable'
 >
 

@@ -1,6 +1,9 @@
-/** Public inputs for a workspace-owned chat panel. */
+/** Rendering inputs and workspace controls for an embedded chat panel. */
 import type { ComponentType, ReactNode, RefObject } from 'react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { useChatSession } from '../conversation/session.ts'
+import type { AgentChatDependencies } from '../runtime.ts'
 
 /** Edges and corners, relative to the panel. */
 export type ResizeDirection =
@@ -21,12 +24,9 @@ export interface AgentChatLayout {
   readonly displayRect: FloatRect
 }
 
-/** The owner commits visibility and layout. The view never reads or writes storage. */
-export interface AgentChatViewProps {
-  /** Collapsing unmounts the editor and keeps an opened Session retained. */
-  open: boolean
-  /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
-  sessionId?: string | null
+/** Inputs for a mounted view, including the installation and its current Session. */
+export interface AgentChatViewInternalProps extends AgentChatDependencies, ReturnType<typeof useChatSession> {
+  sessionId: SessionId | undefined
   /** Visible level-two heading and accessible name of this panel. */
   title: string
   /** The parent and maximum size take precedence over a larger minimum. */
@@ -50,4 +50,15 @@ export interface AgentChatViewProps {
   actions?: readonly AgentChatAction[]
   /** Localized action feedback, announced independently of Session errors. */
   alert?: string
+}
+
+/** The owner commits visibility and layout. The view never reads or writes storage. */
+export interface AgentChatViewProps extends Pick<AgentChatViewInternalProps,
+  | 'title' | 'minSize' | 'maxSize' | 'draggable' | 'resizable' | 'icon' | 'className'
+  | 'rect' | 'onRectChange' | 'layoutRef' | 'onOutsidePointerDown' | 'actions' | 'alert'
+> {
+  /** Collapsing unmounts the editor and keeps an opened Session retained. */
+  open: boolean
+  /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
+  sessionId?: string | null
 }

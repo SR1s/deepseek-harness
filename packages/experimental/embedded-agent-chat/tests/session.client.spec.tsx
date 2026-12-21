@@ -3,7 +3,7 @@
 import { useLayoutEffect, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, assert, beforeEach, expect, expectTypeOf, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -142,7 +142,12 @@ it('exposes only the two bound views and shows a controlled fallback before serv
   expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView', 'FloatingAgentChatView'])
   expect(plugin).not.toHaveProperty('AgentChatView')
   expect(plugin).not.toHaveProperty('FloatingAgentChatView')
-  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  const { AgentChatView, FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  expectTypeOf<ComponentProps<typeof AgentChatView>>().toEqualTypeOf<plugin.AgentChatViewProps>()
+  expectTypeOf<ComponentProps<typeof FloatingAgentChatView>>().toEqualTypeOf<plugin.FloatingAgentChatViewProps>()
+  expectTypeOf<plugin.AgentChatViewProps>().not.toHaveProperty('runtime')
+  expectTypeOf<plugin.AgentChatViewProps>().not.toHaveProperty('result')
+  expectTypeOf<plugin.FloatingAgentChatViewProps>().not.toHaveProperty('rect')
   const props = { title: 'Task', onOpenChange, sessionId: 'a' }
   const view = render(<FloatingAgentChatView {...props} open />)
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')

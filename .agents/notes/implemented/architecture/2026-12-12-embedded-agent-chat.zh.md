@@ -14,13 +14,14 @@ Status: implemented
 
 | 问题 | 职责与决策 | 对应实现 |
 | --- | --- | --- |
+| 两个入口如何声明 Props？ | 基础视图从内部渲染参数中选取公开字段，增加受控的 `open` 和可选的 `sessionId`。浮窗进一步选取透传字段，补充布局选项和收起回调。 | `panel/props.ts` 的 `AgentChatViewInternalProps` 和 `AgentChatViewProps`、`floating.tsx` 的 `FloatingAgentChatViewProps`。服务显式列出两个字段，各自使用对应工厂的 `ReturnType` |
 | 收起时保留什么？ | 已就绪的会话引用归绑定后的视图持有。收起时卸载编辑器、测量和手势预览，重新展开时复用引用。 | `panel/AgentChatView.tsx` 的 `AgentChatView` 在判断 `open` 前调用 `useChatSession`，仅在展开时渲染私有的 `AgentChatViewInternal` |
-| 谁决定标题栏操作？ | Level 1 按顺序渲染按钮、提示和独立错误提示。Level 2 指定操作、文案和可用性。没有处理函数的操作仍可查看提示。 | `panel/props.ts` 的 `AgentChatAction`、`panel/AgentChatView.tsx` 的 `PanelHeading` 和 `HeaderAction`、`floating.ts` 的 `useFloatingViewProps` |
+| 谁决定标题栏操作？ | Level 1 按顺序渲染按钮、提示和独立错误提示。Level 2 指定操作、文案和可用性。没有处理函数的操作仍可查看提示。 | `panel/props.ts` 的 `AgentChatAction`、`panel/AgentChatView.tsx` 的 `PanelHeading` 和 `HeaderAction`、`floating.tsx` 的 `FloatingAgentChatView` |
 | 点击哪里才算外部？ | 任一面板的 React 捕获阶段标记原生事件，包含 Portal。文档冒泡时只上报未标记的按下事件。业务方可用事件路径排除入口。 | `AgentChatViewInternal` 的 `panelPresses` 和 `listenForOutsidePresses` 负责识别，`collapseBehavior` 提供的 `onOutsidePointerDown` 请求收起 |
 | 缩放同时改变位置和尺寸时如何提交？ | 工作区提供唯一的 `rect`。手势从显示矩形开始，释放时一次上报目标和起点。取消、失去捕获或拒绝时丢弃预览。 | `panel/panel-layout.tsx` 的 `Grip`、`usePanelLayout` 和临时 `preview`，`panel/layout.ts` 的 `PanelTransform`、`transformRect` |
 | 容器缩小是否改变期望布局？ | 测量仅约束显示，`layoutRef` 提供可用空间及当前显示矩形。垂直移动保留受限的横向布局，反之亦然。 | `ResizeObserver` 更新 `containerSize`，`clampLength`、`placeRect` 和 `clampRect` 计算 `displayRect`，浮窗按轴合并变更 |
-| 谁负责导航和重试？ | 入口只向浮窗传入本次安装的导航函数和翻译。导航失败按会话显示，成功清除。替换 `uiWorkspace` 仍使旧 Runtime 退役并释放引用。 | `client.tsx` 的 `registerConversation`、`behaviors/actions.ts` 的 `useSessionNavigation` 和 `failedNavigationId`、`conversation/session.ts` 的 `useChatSession` |
-| 内置浮窗组合哪些行为？ | 工作区决定打开、切换和是否接受收起。浮窗请求收起、管理导航和已提交布局，存储键变化时重新加载布局，保留会话。 | `behaviors/layout.ts` 的 `useStoredLayout`、`layoutStorageKey`、`initialRect` 和 `saveRect`，视图用 `resizeHandles` 解析手柄 |
+| 谁负责导航和重试？ | 浮窗向导航行为传入所选会话 ID、本次安装绑定的导航函数和翻译。导航失败按会话显示，成功清除。替换 `uiWorkspace` 仍使旧 Runtime 退役并释放引用。 | `client.tsx` 的 `registerConversation`、`behaviors/actions.ts` 的 `useSessionNavigation` 和 `failedNavigationId`、`conversation/session.ts` 的 `useChatSession` |
+| 内置浮窗组合哪些行为？ | 工作区决定打开、切换和是否接受收起。浮窗请求收起、管理导航和已提交布局，存储键变化时重新加载布局，保留会话。 | `behaviors/layout.ts` 的 `useStoredLayout` 在提供存储键且可拖动或缩放时启用持久化。其余情况下 `initialLayout` 使用初始位置和尺寸 |
 
 [Client 插件](../../../../packages/experimental/embedded-agent-chat/README.zh.md)在 `shell.overlay` 注册桥接组件，声明会话子插槽，不绘制界面。桥接组件挂载期间，通过本次安装的 Runtime 提供 `SessionProvider` 和获得授权的 `renderSlot`。面板在工作区内绑定会话引用并渲染子插槽。子插槽通过官方对话工厂的局部 views 插槽选择「会话」。
 

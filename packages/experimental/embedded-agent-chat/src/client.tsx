@@ -1,27 +1,25 @@
 /** Browser entry. Cordis owns the service, dependent registrations and their cleanup. */
-import { useSyncExternalStore, type FunctionComponent } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
-import type { AgentChatViewProps } from './client/panel/props.ts'
-import { useFloatingViewProps, type FloatingAgentChatViewProps } from './client/floating.ts'
+import { floatingAgentChatViewFor } from './client/floating.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
 import { bindChatText } from './client/locales.ts'
 import { unavailable, type AgentChatDependencies } from './client/runtime.ts'
 
-export type { FloatingAgentChatViewProps } from './client/floating.ts'
+export type { FloatingAgentChatViewProps } from './client/floating.tsx'
 export type { AgentChatAction, AgentChatLayout, AgentChatViewProps, ResizeDirection } from './client/panel/props.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The panel subscribes to this installation's runtime and translations. */
     embeddedAgentChat: {
-      readonly AgentChatView: FunctionComponent<AgentChatViewProps>
-      readonly FloatingAgentChatView: FunctionComponent<FloatingAgentChatViewProps>
+      readonly AgentChatView: ReturnType<typeof agentChatViewFor>
+      readonly FloatingAgentChatView: ReturnType<typeof floatingAgentChatViewFor>
     }
   }
 }
@@ -36,16 +34,7 @@ export const inject: string[] = []
 export function apply(ctx: Context): void {
   const store = createSnapshotStore<AgentChatDependencies>(unavailable)
   const AgentChatView = agentChatViewFor(store)
-  const subscribe = store.subscribe.bind(store)
-  const getSnapshot = store.getSnapshot.bind(store)
-
-  function FloatingAgentChatView(props: FloatingAgentChatViewProps) {
-    const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-    const openSession = runtime?.uiWorkspace.openSession.bind(runtime.uiWorkspace)
-    const viewProps = useFloatingViewProps(props, openSession, t)
-    return <AgentChatView {...viewProps} />
-  }
-
+  const FloatingAgentChatView = floatingAgentChatViewFor(AgentChatView, store)
   ctx.reflect.provide('embeddedAgentChat', { AgentChatView, FloatingAgentChatView })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {

@@ -1,6 +1,6 @@
 /** Panel geometry in the positioned parent's coordinate system. */
 import { movedRect, type FloatRect, type Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
-import type { AgentChatViewProps, ResizeDirection } from './props.ts'
+import type { AgentChatViewInternalProps, ResizeDirection } from './props.ts'
 
 const directions: ResizeDirection[] = [
   'top',
@@ -13,14 +13,14 @@ const directions: ResizeDirection[] = [
   'bottom-right',
 ]
 
-type Constraints = Pick<AgentChatViewProps, 'minSize' | 'maxSize'>
+type Constraints = Pick<AgentChatViewInternalProps, 'minSize' | 'maxSize'>
 
 /**
  * Resolve handles in a stable order and drop duplicates.
  * @param resizable - All, selected or no resize directions.
  * @returns Enabled handles.
  */
-export function resizeHandles(resizable: AgentChatViewProps['resizable']): ResizeDirection[] {
+export function resizeHandles(resizable: AgentChatViewInternalProps['resizable']): ResizeDirection[] {
   if (resizable === true) return directions
   if (!resizable) return []
   return directions.filter(edge => resizable.includes(edge))

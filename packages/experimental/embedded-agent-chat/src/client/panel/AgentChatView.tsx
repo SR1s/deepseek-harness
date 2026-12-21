@@ -1,13 +1,14 @@
 /** Session retention outlives the visible panel and its gesture state. */
-import { useEffect, useId, useSyncExternalStore, type ComponentProps, type PropsWithChildren } from 'react'
+import { useEffect, useId, useSyncExternalStore, type PropsWithChildren } from 'react'
 import clsx from 'clsx'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SessionContent } from '../conversation/SessionContent.tsx'
-import { selectedSessionId, type AgentChatDependencies } from '../runtime.ts'
+import type { AgentChatDependencies } from '../runtime.ts'
 import { useChatSession } from '../conversation/session.ts'
 import { Grip, usePanelLayout } from './panel-layout.tsx'
-import type { AgentChatAction, AgentChatViewProps } from './props.ts'
+import type { AgentChatAction, AgentChatViewInternalProps, AgentChatViewProps } from './props.ts'
 import css from './panel.module.css'
 
 // React capture follows portals. A press in any panel belongs to that panel,
@@ -25,14 +26,12 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
 
   return function AgentChatView({ open, sessionId: id, ...props }: AgentChatViewProps) {
     const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-    const sessionId = selectedSessionId(id)
+    const sessionId = id?.trim() ? SessionId(id) : undefined
     const session = useChatSession(runtime, sessionId, open)
     if (!open) return null
     return <AgentChatViewInternal {...props} runtime={runtime} t={t} sessionId={sessionId} {...session} />
   }
 }
-
-type AgentChatViewInternalProps = Omit<AgentChatViewProps, 'open' | 'sessionId'> & ComponentProps<typeof SessionContent>
 
 function AgentChatViewInternal(props: AgentChatViewInternalProps) {
   const { onOutsidePointerDown, title, icon, draggable, className, actions, alert, runtime, t, sessionId, result, retry } = props
@@ -87,7 +86,7 @@ function AgentChatViewInternal(props: AgentChatViewInternalProps) {
 }
 
 type PanelHeadingProps = PropsWithChildren<{
-  draggable: AgentChatViewProps['draggable']
+  draggable: AgentChatViewInternalProps['draggable']
   moveLabel: string
   gripProps: ReturnType<typeof usePanelLayout>['gripProps']
 }>
