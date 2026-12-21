@@ -1,6 +1,7 @@
 /** Dispatch the embedded panel's Session through the official Conversation factory. */
 import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+
 import type { ChatText } from '../locales.ts'
 import { Failure, Loading } from './SessionContent.tsx'
 
