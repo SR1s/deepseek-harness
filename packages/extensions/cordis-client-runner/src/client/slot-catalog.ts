@@ -6255,6 +6255,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-office-frame-forwarding RetainedViews id \'office.retained-views\'',
       'client-ui-sidechat SidechatToast id \'sidechat.notice\'',
       'embedded-agent-chat RendererBridge id \'embedded-agent-chat\'',
+      'embedded-agent-chat PluginsChat id \'embedded-agent-chat.plugins\'',
       'experimental-inspector InspectorLauncher',
       'session-auto-resume RecoveryCard id \'session-auto-resume.card\'',
       'session-log-export SessionMarkdownCopyToast id \'session-log-download.copy-toast\'',
