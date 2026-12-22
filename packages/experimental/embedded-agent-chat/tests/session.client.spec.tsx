@@ -33,6 +33,7 @@ beforeEach(async () => {
     },
   )
   runtime = await SlotTestRuntime.create()
+  runtime.ctx.provide('layout', { panelInfo: runtime.panelInfo })
 })
 
 afterEach(async () => {
@@ -66,10 +67,15 @@ function declareChat() {
   )
 }
 
+function registerSidebarPanel(id: string) {
+  return runtime.slots.register({ name: 'sidebar.panellist', id }, () => null)
+}
+
 async function declareShell() {
   await runtime.root.declare(
     {
       'shell.overlay': { kind: 'list', scope: 'root' },
+      'sidebar.panellist': { kind: 'list', scope: 'root' },
       main: { kind: 'keyed', scope: 'root' },
     },
     ({ renderSlot }: PropsRenderSlots<'main' | 'shell.overlay'>) => (
@@ -79,6 +85,7 @@ async function declareShell() {
       </>
     ),
   )
+  registerSidebarPanel('plugins')
   return declareChat()
 }
 
@@ -347,10 +354,10 @@ function selectPanel(activePanelId: string | null) {
   act(() => { runtime.panelInfo.set({ activePanelId: activePanelId as MainPanelId | null }) })
 }
 
-it('uses the public floating view without the renderer bridge and resets only on leaving Plugins', async () => {
+it('uses the public floating view without the renderer bridge and resets on leaving a sidebar page', async () => {
   await declareShell()
   const { ctx, slots } = runtime
-  const feature = await ctx.inject(['slots', 'embeddedAgentChat', 'uiSession'], pluginsChatInjection)
+  const feature = await ctx.inject(['slots', 'embeddedAgentChat', 'uiSession', 'layout'], pluginsChatInjection)
   const view = renderWorkspace(null)
   selectPanel('plugins')
   expect(view.container.textContent).toBe('')
@@ -383,6 +390,44 @@ it('uses the public floating view without the renderer bridge and resets only on
   await act(async () => { await feature.dispose() })
   expect(slots.entries('shell.overlay')).toHaveLength(0)
   expect(ctx.embeddedAgentChat.FloatingAgentChatView).toBeDefined()
+})
+
+it('follows sidebar registrations and starts collapsed on each newly selected plugin page', async () => {
+  const scope = runtime.ctx.isolate('layout')
+  const { feature } = await setup(scope)
+  const connectLayout = () => scope.provide('layout', { panelInfo: runtime.panelInfo })
+  registerSidebarPanel('schedules')
+  renderWorkspace(null)
+  const entry = () => screen.queryByRole('button', { name: 'Session' })
+  const panel = () => screen.queryByRole('region', { name: 'Session' })
+  expect(entry()).toBeNull()
+  selectPanel('schedules')
+  expect(entry()).toBeNull()
+  const disconnectLayout = connectLayout()
+  fireEvent.click(await screen.findByRole('button', { name: 'Session' }))
+  expect(entry()).toBeNull()
+  expect(panel()).toBeTruthy()
+  selectPanel('plugins')
+  expect(panel()).toBeNull()
+  expect(entry()).toBeTruthy()
+  await act(async () => { disconnectLayout() })
+  expect(entry()).toBeNull()
+  await act(async () => { connectLayout() })
+  expect(entry()).toBeTruthy()
+  selectPanel('task')
+  expect(entry()).toBeNull()
+  const remove = registerSidebarPanel('task')
+  fireEvent.click(await screen.findByRole('button', { name: 'Session' }))
+  expect(panel()).toBeTruthy()
+  await act(async () => { remove() })
+  expect(panel()).toBeNull()
+  expect(entry()).toBeNull()
+  registerSidebarPanel('task')
+  expect(await screen.findByRole('button', { name: 'Session' })).toBeTruthy()
+  selectPanel(null)
+  expect(entry()).toBeNull()
+  expect(panel()).toBeNull()
+  await act(async () => { await feature.dispose() })
 })
 
 it('keeps the Plugins page interactive through runtime and locale changes, collapse and outside presses', async () => {
