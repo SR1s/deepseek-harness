@@ -6,11 +6,14 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { HostObservable, InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './PluginsChat.module.css'
 
-type ChatProps = Pick<PropsRuntime<'shell.overlay'>, 'useSessions'>
+type PluginsChatProps = Pick<PropsRuntime<'shell.overlay'>, 'useSessions'>
   & Pick<Context['embeddedAgentChat'], 'FloatingAgentChatView'>
-  & InjectFace<{ hooks: { title: HostObservable<string> } }>
-
-type PluginsChatProps = ChatProps & InjectFace<{ hooks: { sidebarPage: HostObservable<MainPanelId | null> } }>
+  & InjectFace<{
+    hooks: {
+      title: HostObservable<string>
+      sidebarPage: HostObservable<MainPanelId | null>
+    }
+  }>
 
 /**
  * Match the selected main panel to a sidebar registration, even when the sidebar is collapsed.
@@ -23,7 +26,7 @@ export function PluginsChat({ useSidebarPage, ...chat }: PluginsChatProps) {
   return <PluginsChatView key={panelId} {...chat} />
 }
 
-function PluginsChatView({ useSessions, useTitle, FloatingAgentChatView }: ChatProps) {
+function PluginsChatView({ useSessions, useTitle, FloatingAgentChatView }: Omit<PluginsChatProps, 'useSidebarPage'>) {
   const [open, setOpen] = useState(false)
   const openChat = useCallback(() => { setOpen(true) }, [])
   const title = useTitle(text => text)
