@@ -25,7 +25,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的「会话」，即可查看当前会话。没有选中会话时，面板会提示选择会话。收起面板或点击面板外部，按钮会重新出现。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
+在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的「会话」，即可查看当前会话。没有选中会话时，面板会提示选择会话。拖动标题可移动面板，拖动任一边缘或角可调整大小。收起面板或点击面板外部，按钮会重新出现。在同一页面重新展开时，面板保留调整后的位置和大小。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
 
 在其他工作区嵌入面板时，TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得所需的面板组件。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
 
@@ -90,7 +90,7 @@ DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client
 
 [`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。该组件不绘制界面，只通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
 
-[PluginsChat](src/client/plugins-chat/index.ts) 单独注册到 `shell.overlay`。它将 `layout.panelInfo` 返回的当前主面板 ID 与 `sidebar.panellist` 注册的入口 ID 匹配，通过 `useSessions` 跟随 `mainView` 持有的会话。收起左侧栏不改变当前选择。每个页面控制公共组件 `FloatingAgentChatView` 的 `open` 属性，收起时保留组件实例。固定在右下角的容器随可视区域缩小。
+[PluginsChat](src/client/plugins-chat/index.ts) 单独注册到 `shell.overlay`。它将 `layout.panelInfo` 返回的当前主面板 ID 与 `sidebar.panellist` 注册的入口 ID 匹配，通过 `useSessions` 跟随 `mainView` 持有的会话。收起左侧栏不改变当前选择。每个页面控制公共组件 `FloatingAgentChatView` 的 `open` 属性，收起时保留组件实例。面板初始位于右下角，移动和缩放范围受可用视口限制。离开当前页面后，布局重置。
 
 面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
 
