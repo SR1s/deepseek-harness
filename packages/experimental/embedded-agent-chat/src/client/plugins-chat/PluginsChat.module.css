@@ -6,8 +6,8 @@
 }
 
 .container[data-open='true'] {
-  width: min(560px, 100dvw - 32px);
-  height: min(600px, 100dvh - 32px - var(--dsh-frame-top-clearance, 0px));
+  width: calc(100dvw - 32px);
+  height: calc(100dvh - 32px - var(--dsh-frame-top-clearance, 0px));
   pointer-events: none;
 }
 

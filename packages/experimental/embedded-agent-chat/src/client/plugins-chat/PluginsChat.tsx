@@ -6,6 +6,10 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { HostObservable, InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './PluginsChat.module.css'
 
+// The floating view clamps the requested origin to the last position that fits its parent.
+const bottomRight = { x: Number.MAX_SAFE_INTEGER, y: Number.MAX_SAFE_INTEGER }
+const minSize = { width: 320, height: 320 }
+
 type PluginsChatProps = Pick<PropsRuntime<'shell.overlay'>, 'useSessions'>
   & Pick<Context['embeddedAgentChat'], 'FloatingAgentChatView'>
   & InjectFace<{
@@ -45,7 +49,16 @@ function PluginsChatView({ useSessions, useTitle, FloatingAgentChatView }: Omit<
           {title}
         </Button>
       )}
-      <FloatingAgentChatView open={open} onOpenChange={setOpen} sessionId={sessionId ?? null} title={title} />
+      <FloatingAgentChatView
+        open={open}
+        onOpenChange={setOpen}
+        sessionId={sessionId ?? null}
+        title={title}
+        initialPosition={bottomRight}
+        minSize={minSize}
+        draggable
+        resizable
+      />
     </div>
   )
 }

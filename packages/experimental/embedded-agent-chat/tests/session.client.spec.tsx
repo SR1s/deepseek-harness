@@ -430,6 +430,43 @@ it('follows sidebar registrations and starts collapsed on each newly selected pl
   await act(async () => { await feature.dispose() })
 })
 
+it('moves and resizes the sidebar chat only for the lifetime of its page', async () => {
+  await setup()
+  registerSidebarPanel('schedules')
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(960)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(760)
+  renderWorkspace(null)
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Session' }))
+    return screen.getByRole('region', { name: 'Session' })
+  }
+  selectPanel('schedules')
+  const panel = open()
+  const initial = { left: '400px', top: '160px', width: '560px', height: '600px' }
+  expect(panel.style).toMatchObject(initial)
+  expect(panel.querySelectorAll('[data-handle]')).toHaveLength(9)
+
+  const title = within(panel).getByLabelText('Move panel with arrow keys')
+  title.setPointerCapture = vi.fn()
+  title.hasPointerCapture = () => false
+  fireEvent.pointerDown(title, { pointerId: 1, buttons: 1, clientX: 500, clientY: 180 })
+  fireEvent.pointerMove(title, { pointerId: 1, buttons: 1, clientX: 380, clientY: 100 })
+  fireEvent.pointerUp(title, { pointerId: 1, buttons: 0, clientX: 380, clientY: 100 })
+  const corner = within(panel).getByLabelText('Resize bottom right corner')
+  for (const key of ['ArrowRight', 'ArrowDown']) {
+    fireEvent.keyDown(corner, { key })
+    fireEvent.keyUp(corner, { key })
+  }
+  const adjusted = { left: '280px', top: '80px', width: '570px', height: '610px' }
+  expect(panel.style).toMatchObject(adjusted)
+  fireEvent.click(within(panel).getByRole('button', { name: 'Collapse' }))
+  expect(open().style).toMatchObject(adjusted)
+  fireEvent.pointerDown(document.body)
+  expect(open().style).toMatchObject(adjusted)
+  selectPanel('plugins')
+  expect(open().style).toMatchObject(initial)
+})
+
 it('keeps the Plugins page interactive through runtime and locale changes, collapse and outside presses', async () => {
   const scope = runtime.ctx.isolate('locale')
   const { connect, disconnect, feature } = await setup(scope)
@@ -448,7 +485,7 @@ it('keeps the Plugins page interactive through runtime and locale changes, colla
   expect(await screen.findByRole('region', { name: 'Session' })).toBe(region)
   expect(screen.queryByRole('button', { name: 'Session' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Open full session' }).hasAttribute('disabled')).toBe(true)
-  expect(region.querySelector('[data-handle]')).toBeNull()
+  expect(within(region).getByLabelText('Move panel with arrow keys')).toBeDefined()
   const outside = screen.getByText('Details')
   expect(fireEvent.pointerDown(outside)).toBe(true)
   fireEvent.click(outside)
