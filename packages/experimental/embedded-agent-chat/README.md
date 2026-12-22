@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Keep a task and its conversation visible together in a Web workspace. A business plugin chooses an existing session and controls when the panel opens. The panel stays on Chat when the main view switches to Trajectory. This optional bundle adds no launcher to the default profile.
+Keep a task and its conversation visible together in a Web workspace. Enabling this optional bundle adds a **Session** button to the Plugins page. Other workspaces can embed the same panel and choose their own session.
 
 ## Table of Contents
 
@@ -24,7 +24,9 @@ Keep a task and its conversation visible together in a Web workspace. A business
 
 ## Use this package
 
-Enable this bundle alongside the business plugin in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. TypeScript consumers load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get the panel component from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
+Enable this bundle in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. On **Plugins**, select **Session** in the lower right to see the current session or a prompt to select one. Collapse the panel or press outside it to return to the button. Leaving Plugins removes the panel and its button. The next visit starts collapsed. Only **Open full session** navigates to the conversation.
+
+To embed a panel elsewhere, load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get the panel component from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
 
 For workspace-owned layout, use [`AgentChatView`](src/client/panel/props.ts) with required `open` and `rect`. Pointer and arrow-key gestures preview locally. On release, `onRectChange(next, start)` reports the changed rectangle and the displayed starting rectangle once. Pass the new value back to accept it or keep the previous value to reject it. Cancellation and container resizing alone produce no request. Read `containerSize` and `displayRect`, including previews, from `layoutRef.current` while open. The ref clears to `null` on collapse.
 
@@ -85,6 +87,8 @@ The [Client entry](src/client.tsx) binds both components once per installation. 
 [Gestures](src/client/panel/panel-layout.tsx) start from the displayed rectangle and apply [geometry constraints](src/client/panel/layout.ts) to previews. [Layout behavior](src/client/behaviors/layout.ts) accepts and saves completed edits. Temporary container shrinkage affects display alone. The [navigation action](src/client/behaviors/actions.ts) uses the current installation's `openSession` and supports retry in place.
 
 [`injectSlots`](src/client/inject-slots.ts) registers [`RendererBridge`](src/client/conversation/Conversation.tsx) while both `conversation.chat.flow` and `shell.overlay` are declared. The bridge renders no UI. It supplies `SessionProvider` and the bound `renderSlot` through the plugin’s [Runtime](src/client/runtime.ts) until the bridge unmounts or its registration ends. The panel binds its reference and renders the private Session slot in place. That slot calls the official `conversation.content` factory and selects Chat explicitly.
+
+[PluginsChat](src/client/plugins-chat/index.ts) registers a separate `shell.overlay` entry. It checks `usePanelInfo` for the `plugins` panel and follows the Session retained by `mainView` through `useSessions`. The page controls `open` on the public `FloatingAgentChatView` and keeps it mounted while collapsed. The fixed container shrinks with the viewport.
 
 The panel uses [built-in Chinese text](src/client/locales.ts) when its Cordis scope lacks `locale`. Adding, changing or removing that binding updates the text while preserving the Session reference and mounted Composer.
 

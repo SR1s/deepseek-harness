@@ -8,11 +8,13 @@ import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { OpenState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import * as conversation from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SlotTestRuntime, syncedConfig, usePinnedBrowserLanguages, stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Conversation } from '../src/client/conversation/Conversation.tsx'
 import { agentChatViewPropsKeys } from '../src/client/panel/props.ts'
+import { pluginsChatInjection } from '../src/client/plugins-chat/index.ts'
 import * as host from '../src/index.ts'
 import * as plugin from '../src/client/index.ts'
 
@@ -341,7 +343,131 @@ it('routes navigation to the replacement service and preserves the panel layout'
   expect(region.style.left).toBe('10px')
 })
 
-it('registers only while both the Chat flow and shell overlay are declared', async () => {
+function selectPanel(activePanelId: string | null) {
+  act(() => { runtime.panelInfo.set({ activePanelId: activePanelId as MainPanelId | null }) })
+}
+
+it('uses the public floating view without the renderer bridge and resets only on leaving Plugins', async () => {
+  await declareShell()
+  const { ctx, slots } = runtime
+  const feature = await ctx.inject(['slots', 'embeddedAgentChat', 'uiSession'], pluginsChatInjection)
+  const view = renderWorkspace(null)
+  selectPanel('plugins')
+  expect(view.container.textContent).toBe('')
+  const provide = () => ctx.provide('embeddedAgentChat', {
+    AgentChatView: () => null,
+    FloatingAgentChatView: ({ open, title, onOpenChange }) => (
+      <button hidden={!open} onClick={() => onOpenChange(false, 'collapse-button')}>{title} panel</button>
+    ),
+  })
+  let remove!: () => void
+  await act(async () => { remove = provide() })
+  const entry = () => screen.getByRole('button', { name: '会话' })
+  const panel = screen.getByText('会话 panel')
+  expect(panel.hidden).toBe(true)
+  fireEvent.click(entry())
+  expect(screen.getAllByRole('button')).toEqual([panel])
+  fireEvent.click(panel)
+  expect(panel.hidden).toBe(true)
+  fireEvent.click(entry())
+  expect(panel.hidden).toBe(false)
+  selectPanel('settings')
+  expect(panel.isConnected).toBe(false)
+  expect(view.container.textContent).toBe('')
+  selectPanel('plugins')
+  expect(entry()).toBeDefined()
+  await act(async () => { remove() })
+  expect(slots.entries('shell.overlay')).toHaveLength(0)
+  await act(async () => { provide() })
+  expect(entry()).toBeDefined()
+  await act(async () => { await feature.dispose() })
+  expect(slots.entries('shell.overlay')).toHaveLength(0)
+  expect(ctx.embeddedAgentChat.FloatingAgentChatView).toBeDefined()
+})
+
+it('keeps the Plugins page interactive through runtime and locale changes, collapse and outside presses', async () => {
+  const scope = runtime.ctx.isolate('locale')
+  const { connect, disconnect, feature } = await setup(scope)
+  await act(async () => { disconnect() })
+  const click = vi.fn()
+  renderWorkspace(<button onClick={click}>Details</button>, true)
+  expect(screen.queryByText('会话')).toBeNull()
+  selectPanel('plugins')
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')
+  const region = screen.getByRole('region', { name: '会话' })
+  await act(async () => { connect() })
+  expect(screen.getByText('请选择一个会话')).toBeDefined()
+  const locale = new LocaleRuntime(scope)
+  const removeLocale = scope.provide('locale', locale)
+  expect(await screen.findByRole('region', { name: 'Session' })).toBe(region)
+  expect(screen.queryByRole('button', { name: 'Session' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Open full session' }).hasAttribute('disabled')).toBe(true)
+  expect(region.querySelector('[data-handle]')).toBeNull()
+  const outside = screen.getByText('Details')
+  expect(fireEvent.pointerDown(outside)).toBe(true)
+  fireEvent.click(outside)
+  expect(click).toHaveBeenCalledOnce()
+  expect(region.isConnected).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Session' }))
+  act(() => { locale.setLocale('zh') })
+  fireEvent.click(screen.getByRole('button', { name: '收起' }))
+  act(() => { locale.setLocale('en') })
+  expect(screen.getByRole('button', { name: 'Session' })).toBeDefined()
+  await act(async () => { removeLocale() })
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  expect(openSession).not.toHaveBeenCalled()
+  await act(async () => { await feature.dispose() })
+  expect(screen.queryByRole('region')).toBeNull()
+  expect(screen.getAllByRole('button')).toEqual([outside])
+})
+
+it('follows mainView, keeps ready references on collapse and releases only its own reference on departure', async () => {
+  const { panel, count, feature, retain } = await setup()
+  const { sessions } = runtime
+  const a = await sessions.add({ id: 'first', snapshot: { openState: 'open' } })
+  const b = await sessions.add({ id: 'second', snapshot: { openState: 'open' } })
+  const first = sessions.retain(a, { source: 'mainView' })
+  await first.ready
+  renderWorkspace(panel(a))
+  const entry = () => screen.getByRole('button', { name: 'Session' })
+  const editor = () => screen.getByRole('region', { name: 'Session' }).querySelector('[data-composer-input]')
+  selectPanel('plugins')
+  await waitFor(() => expect(count(a)).toBe(2))
+  fireEvent.click(entry())
+  await waitFor(() => expect(editor()).toBeTruthy())
+  expect(count(a)).toBe(3)
+  fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Collapse' }))
+  expect(count(a)).toBe(3)
+  fireEvent.click(entry())
+  retain.mockClear()
+  await act(async () => {
+    first.release()
+    const second = sessions.retain(b, { source: 'mainView' })
+    onTestFinished(() => second.release())
+    await second.ready
+  })
+  await waitFor(() => expect(editor()).toBeTruthy())
+  expect(count(a)).toBe(1)
+  expect(count(b)).toBe(2)
+  fireEvent.pointerDown(document.body)
+  expect(count(b)).toBe(2)
+  fireEvent.click(entry())
+  fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Open full session' }))
+  expect(openSession).toHaveBeenCalledExactlyOnceWith(b)
+  selectPanel(null)
+  expect(count(b)).toBe(1)
+  expect(count(a)).toBe(1)
+  selectPanel('plugins')
+  fireEvent.click(entry())
+  await waitFor(() => expect(editor()).toBeTruthy())
+  expect(retain).toHaveBeenCalledTimes(3)
+  await act(async () => { await feature.dispose() })
+  expect(count(b)).toBe(1)
+  expect(count(a)).toBe(0)
+})
+
+it('registers the bridge only while both the Chat flow and shell overlay are declared', async () => {
   const { ctx, slots } = runtime
   await runtime.root.declare({ main: { kind: 'keyed', scope: 'root' } }, () => null)
   const declareOverlay = () =>
@@ -355,13 +481,16 @@ it('registers only while both the Chat flow and shell overlay are declared', asy
   const entries = () => slots.entries('embeddedAgentChat.conversation')
 
   const removeOverlay = declareOverlay()
+  expect(slots.entries('shell.overlay')).toHaveLength(1)
   expect(entries()).toHaveLength(0)
   const removeChat = declareChat()
   expect(entries()).toHaveLength(1)
 
   removeOverlay()
+  expect(slots.entries('shell.overlay')).toHaveLength(0)
   expect(entries()).toHaveLength(0)
   declareOverlay()
+  expect(slots.entries('shell.overlay')).toHaveLength(2)
   expect(entries()).toHaveLength(1)
   removeChat()
   expect(entries()).toHaveLength(0)
@@ -395,7 +524,7 @@ it('retires the injected renderer and reference on service loss, recovery, repla
   })
   expect(() => first.value.binding).toThrow()
   expect(screen.getByRole('alert')).toBeDefined()
-  expect(runtime.slots.entries('shell.overlay')).toHaveLength(0)
+  expect(runtime.slots.entries('shell.overlay').map(entry => entry.options.id)).toEqual(['embedded-agent-chat.plugins'])
   const removeSecond = connect()
   await waitFor(() => {
     expect(count(a)).toBe(1)

@@ -11,12 +11,15 @@ function allowed(source: string, target: string): boolean {
     return target === 'client.tsx' || target === 'client/floating.tsx' || target === 'client/panel/props.ts'
   }
   if (target === 'client/index.ts') return false
+  const business = 'client/plugins-chat/'
+  if (source.startsWith(business)) return target.startsWith(business)
+  if (target.startsWith(business)) return source === 'client.tsx' && target === business + 'index.ts'
   if (target.startsWith('shared/')) return true
   const side = source.split(/[/.]/u, 1)[0]
   return (side === 'client' || side === 'host') && target.startsWith(`${side}/`)
 }
 
-it('keeps Host and Client independent and all internal modules below their entries', () => {
+it('isolates Host, Client and PluginsChat and composes them only at their entries', () => {
   const src = new URL('../src/', import.meta.url)
   const violations: string[] = []
   const files = globSync('**/*.{ts,tsx}', { cwd: src })
