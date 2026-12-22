@@ -40,7 +40,7 @@ export function apply(ctx: Context): void {
     injectSlots(scope.slots, ['conversation.chat.flow', 'shell.overlay'], () => registerConversation(scope, store))
   })
 
-  ctx.inject(['slots', 'embeddedAgentChat', 'uiSession'], pluginsChatInjection)
+  ctx.inject(['slots', 'embeddedAgentChat', 'uiSession', 'layout'], pluginsChatInjection)
 
   ctx.inject(['locale'], (scope) => {
     bindChatText(scope, store)

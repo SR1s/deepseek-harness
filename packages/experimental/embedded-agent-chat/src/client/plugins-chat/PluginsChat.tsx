@@ -1,7 +1,8 @@
-/** Only the active Plugins page owns an open state and a floating view. */
+/** Each sidebar plugin page owns its floating view and open state. */
 import { useCallback, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { Button, IconQueueOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { HostObservable, InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './PluginsChat.module.css'
 
@@ -9,17 +10,17 @@ type ChatProps = Pick<PropsRuntime<'shell.overlay'>, 'useSessions'>
   & Pick<Context['embeddedAgentChat'], 'FloatingAgentChatView'>
   & InjectFace<{ hooks: { title: HostObservable<string> } }>
 
+type PluginsChatProps = ChatProps & InjectFace<{ hooks: { sidebarPage: HostObservable<MainPanelId | null> } }>
+
 /**
- * Unmount the view on departure so the next visit starts with the launcher.
+ * Match the selected main panel to a sidebar registration, even when the sidebar is collapsed.
  * @param props - Shell selectors, localized title and public floating component.
- * @returns The Plugins page overlay while its main panel is selected.
+ * @returns A fresh launcher for each sidebar page, or nothing outside those pages.
  */
-export function PluginsChat({
-  usePanelInfo, useSessions, useTitle, FloatingAgentChatView,
-}: ChatProps & Pick<PropsRuntime<'shell.overlay'>, 'usePanelInfo'>) {
-  const active = usePanelInfo(info => info.activePanelId === 'plugins')
-  if (!active) return null
-  return <PluginsChatView useSessions={useSessions} useTitle={useTitle} FloatingAgentChatView={FloatingAgentChatView} />
+export function PluginsChat({ useSidebarPage, ...chat }: PluginsChatProps) {
+  const panelId = useSidebarPage(id => id)
+  if (panelId === null) return null
+  return <PluginsChatView key={panelId} {...chat} />
 }
 
 function PluginsChatView({ useSessions, useTitle, FloatingAgentChatView }: ChatProps) {
