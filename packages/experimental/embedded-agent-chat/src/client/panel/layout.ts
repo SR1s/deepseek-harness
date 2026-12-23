@@ -24,7 +24,15 @@ export function resizeHandles(resizable: Resizable | undefined): ResizeDirection
   return directions.filter(edge => resizable.includes(edge))
 }
 
-function clampLength(length: number, available: number, min = 1, max = available): number {
+/**
+ * Fit one panel dimension to its limits, giving the upper bound priority.
+ * @param length - Requested size in CSS pixels.
+ * @param available - Space on this axis.
+ * @param min - Lower bound, defaulting to one pixel.
+ * @param max - Upper bound, defaulting to the available space.
+ * @returns The constrained length.
+ */
+export function clampLength(length: number, available: number, min = 1, max = available): number {
   const upper = Math.max(0, Math.min(available, max))
   return Math.min(Math.max(1, min, length), upper)
 }

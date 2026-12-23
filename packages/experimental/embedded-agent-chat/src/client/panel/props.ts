@@ -1,5 +1,5 @@
 /** Rendering inputs and workspace controls for an embedded chat panel. */
-import type { ComponentType, ReactNode, RefObject } from 'react'
+import type { ComponentType, ReactNode, Ref } from 'react'
 import type { FloatRect, Size } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { useChatSession } from '../conversation/session.ts'
@@ -53,7 +53,9 @@ export interface AgentChatViewInternalProps extends
   /** On release, propose a changed rectangle and its displayed starting point. Ignore to reject. */
   onRectChange?: (rect: FloatRect, start: FloatRect) => void
   /** Current measurement while visible. Changes to bounds alone never request a layout edit. */
-  layoutRef?: RefObject<AgentChatLayout | null>
+  layoutRef?: Ref<AgentChatLayout>
+  /** Report the displayed layout on a title double-click, excluding the action buttons. */
+  onTitleDoubleClick?: (layout: AgentChatLayout) => void
   /** A native press outside every panel and its React portals. The event remains unconsumed. */
   onOutsidePointerDown?: (event: PointerEvent) => void
   /** Omit to render a heading without actions. */
@@ -74,6 +76,7 @@ export const agentChatViewPropsKeys = [
   'rect',
   'onRectChange',
   'layoutRef',
+  'onTitleDoubleClick',
   'onOutsidePointerDown',
   'actions',
   'alert',

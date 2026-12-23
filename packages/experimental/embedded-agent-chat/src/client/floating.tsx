@@ -1,9 +1,11 @@
 /** Compose the built-in floating window from controlled view inputs. */
 import { useSyncExternalStore } from 'react'
+import { pick } from '@deepseek-ai/cosmokit'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { collapseBehavior, useSessionNavigation, type OpenChangeHandler } from './behaviors/actions.ts'
-import { useStoredLayout, type StoredLayoutOptions } from './behaviors/layout.ts'
+import { storedLayoutPropsKeys, useStoredLayout, type StoredLayoutOptions } from './behaviors/layout.ts'
+import { sizePresets } from './behaviors/size-presets.ts'
 import type { ChatText } from './locales.ts'
 import type { AgentChatViewProps } from './panel/props.ts'
 import type { agentChatViewFor } from './panel/AgentChatView.tsx'
@@ -31,7 +33,10 @@ export function floatingAgentChatViewFor(
   const getSnapshot = store.getSnapshot.bind(store)
 
   return function FloatingAgentChatView(props: FloatingAgentChatViewProps) {
-    const { onOpenChange, persistenceKey: _key, initialPosition: _position, initialSize: _size, ...viewProps } = props
+    const {
+      onOpenChange, sizePresets: presetsEnabled,
+      persistenceKey: _key, initialPosition: _position, initialSize: _size, ...viewProps
+    } = props
     const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
     const openSession = runtime?.uiWorkspace.openSession.bind(runtime.uiWorkspace)
     const sessionId = props.sessionId?.trim() ? SessionId(props.sessionId) : undefined
@@ -42,7 +47,8 @@ export function floatingAgentChatViewFor(
     return (
       <AgentChatView
         {...viewProps}
-        {...layout}
+        {...pick(layout, storedLayoutPropsKeys)}
+        {...(presetsEnabled && sizePresets(props, layout))}
         {...feedback}
         actions={[navigate, collapse.action]}
         onOutsidePointerDown={collapse.onOutsidePointerDown}

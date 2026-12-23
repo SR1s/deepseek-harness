@@ -115,6 +115,116 @@ it('proposes a rectangle once on release and displays only what the owner accept
   expect(write).not.toHaveBeenCalled()
 })
 
+it.each([false, true])('reports title double-clicks without editing the controlled layout (draggable %s)', (draggable) => {
+  const { AgentChatView } = runtime.ctx.embeddedAgentChat
+  const onTitleDoubleClick = vi.fn()
+  const onRectChange = vi.fn()
+  const action = { id: 'custom', label: 'Custom', icon: IconFullscreenOutlineRegular, onClick: vi.fn() }
+  render(
+    <AgentChatView
+      {...props}
+      draggable={draggable}
+      actions={[action]}
+      onTitleDoubleClick={onTitleDoubleClick}
+      onRectChange={onRectChange}
+    />,
+  )
+  fireEvent.doubleClick(screen.getByRole('button'))
+  fireEvent.doubleClick(screen.getByRole('region').querySelector('[data-handle="bottom"]')!)
+  fireEvent.doubleClick(screen.getByRole('heading'))
+  expect(onTitleDoubleClick).toHaveBeenCalledExactlyOnceWith({ containerSize: bounds, displayRect: rect })
+  expect(onRectChange).not.toHaveBeenCalled()
+  expect(screen.getByRole('region').style).toMatchObject({ width: '300px', height: '200px' })
+})
+
+const floating = {
+  open: true,
+  title: 'Task',
+  onOpenChange: vi.fn(),
+  sizePresets: true,
+  initialPosition: { x: 1000, y: 1000 },
+  persistenceKey: 'steps',
+}
+const storageKey = 'dsh.embedded-agent-chat.steps'
+
+it('initializes Medium on the first nonempty measurement and cycles around the displayed lower right', () => {
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  const save = vi.spyOn(Storage.prototype, 'setItem')
+  bounds = { width: 0, height: 0 }
+  const view = render(<FloatingAgentChatView {...floating} />)
+  const panel = screen.getByRole('region')
+  const cycle = () => fireEvent.doubleClick(screen.getByRole('heading'))
+  cycle()
+  resize(1200, 750)
+  const medium = { left: '640px', top: '150px', width: '560px', height: '600px' }
+  expect(panel.style).toMatchObject(medium)
+  expect(save).not.toHaveBeenCalled()
+  cycle()
+  expect(panel.style).toMatchObject({ left: '500px', top: '0px', width: '700px', height: '750px' })
+  cycle()
+  expect(panel.style).toMatchObject({ left: '752px', top: '270px', width: '448px', height: '480px' })
+  expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual({ x: 752, y: 270, width: 448, height: 480 })
+  view.rerender(<FloatingAgentChatView {...floating} open={false} />)
+  view.rerender(<FloatingAgentChatView {...floating} />)
+  expect(screen.getByRole('region').style.height).toBe('480px')
+  cycle()
+  expect(screen.getByRole('region').style).toMatchObject(medium)
+  expect(save).toHaveBeenCalledTimes(3)
+})
+
+it('prefers restored and explicit sizes and steps up from a manual resize without moving a fitting anchor', () => {
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  const options = { ...floating, initialSize: { width: 420, height: 360 }, resizable: true }
+  localStorage.setItem(storageKey, JSON.stringify({ x: 150, y: 90, width: 350, height: 330 }))
+  const view = render(<FloatingAgentChatView {...options} />)
+  const panel = screen.getByRole('region')
+  expect(panel.style).toMatchObject({ width: '350px', height: '330px' })
+  startDrag('bottom-right')()
+  expect(panel.style).toMatchObject({ width: '390px', height: '355px' })
+  fireEvent.doubleClick(screen.getByRole('heading'))
+  expect(panel.style).toMatchObject({ left: '167px', top: '45px', width: '373px', height: '400px' })
+  view.rerender(<FloatingAgentChatView {...options} persistenceKey="explicit" />)
+  expect(panel.style).toMatchObject({ width: '420px', height: '360px' })
+  view.rerender(<FloatingAgentChatView {...floating} persistenceKey="fresh" />)
+  expect(panel.style).toMatchObject({ width: '373px', height: '400px' })
+  view.rerender(<FloatingAgentChatView {...floating} />)
+  expect(panel.style).toMatchObject({ left: '167px', top: '45px', width: '373px', height: '400px' })
+})
+
+it('preserves height steps under a width cap and skips duplicate constrained sizes without redundant writes', () => {
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  const save = vi.spyOn(Storage.prototype, 'setItem')
+  const view = render(<FloatingAgentChatView {...floating} maxSize={{ width: 240, height: 400 }} />)
+  const panel = screen.getByRole('region')
+  const cycle = () => fireEvent.doubleClick(screen.getByRole('heading'))
+  expect(panel.style).toMatchObject({ width: '240px', height: '400px' })
+  cycle()
+  expect(panel.style).toMatchObject({ width: '240px', height: '320px' })
+  cycle()
+  expect(panel.style.height).toBe('400px')
+  view.rerender(<FloatingAgentChatView {...floating} minSize={{ width: 320, height: 320 }} />)
+  resize(230, 200)
+  cycle()
+  expect(panel.style).toMatchObject({ width: '230px', height: '200px' })
+  expect(save).toHaveBeenCalledTimes(2)
+  resize(230, 700)
+  cycle()
+  expect(panel.style).toMatchObject({ width: '230px', height: '448px' })
+  cycle()
+  expect(panel.style.height).toBe('560px')
+  cycle()
+  expect(panel.style.height).toBe('700px')
+})
+
+it('keeps the fixed default and ignores double-clicks when presets are off', () => {
+  const { FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
+  bounds = { width: 1200, height: 900 }
+  render(<FloatingAgentChatView {...floating} sizePresets={false} draggable />)
+  fireEvent.doubleClick(screen.getByRole('heading'))
+  expect(screen.getByRole('region').style).toMatchObject({ width: '560px', height: '600px' })
+  expect(localStorage.getItem(storageKey)).toBeNull()
+})
+
 it('discards a preview on replacement, grip removal or close and ignores late release', () => {
   const { AgentChatView } = runtime.ctx.embeddedAgentChat
   const onRectChange = vi.fn()

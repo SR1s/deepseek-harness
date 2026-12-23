@@ -364,7 +364,7 @@ it('uses the public floating view without the renderer bridge and resets on leav
   const provide = () => ctx.provide('embeddedAgentChat', {
     AgentChatView: () => null,
     FloatingAgentChatView: ({ open, title, onOpenChange }) => (
-      <button hidden={!open} onClick={() => onOpenChange(false, 'collapse-button')}>{title} panel</button>
+      <button hidden={!open} onClick={() => { onOpenChange(false, 'collapse-button') }}>{title} panel</button>
     ),
   })
   let remove!: () => void
@@ -442,7 +442,7 @@ it('moves and resizes the sidebar chat only for the lifetime of its page', async
   }
   selectPanel('schedules')
   const panel = open()
-  const initial = { left: '400px', top: '160px', width: '560px', height: '600px' }
+  const initial = { left: '393px', top: '152px', width: '567px', height: '608px' }
   expect(panel.style).toMatchObject(initial)
   expect(panel.querySelectorAll('[data-handle]')).toHaveLength(9)
 
@@ -457,12 +457,16 @@ it('moves and resizes the sidebar chat only for the lifetime of its page', async
     fireEvent.keyDown(corner, { key })
     fireEvent.keyUp(corner, { key })
   }
-  const adjusted = { left: '280px', top: '80px', width: '570px', height: '610px' }
+  const adjusted = { left: '273px', top: '72px', width: '577px', height: '618px' }
   expect(panel.style).toMatchObject(adjusted)
   fireEvent.click(within(panel).getByRole('button', { name: 'Collapse' }))
   expect(open().style).toMatchObject(adjusted)
   fireEvent.pointerDown(document.body)
   expect(open().style).toMatchObject(adjusted)
+  fireEvent.doubleClick(screen.getByRole('heading', { name: 'Session' }))
+  expect(screen.getByRole('region', { name: 'Session' }).style).toMatchObject({
+    left: '141px', top: '0px', width: '709px', height: '760px',
+  })
   selectPanel('plugins')
   expect(open().style).toMatchObject(initial)
 })
@@ -505,6 +509,8 @@ it('keeps the Plugins page interactive through runtime and locale changes, colla
 })
 
 it('follows mainView, keeps ready references on collapse and releases only its own reference on departure', async () => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(750)
   const { panel, count, feature, retain } = await setup()
   const { sessions } = runtime
   const a = await sessions.add({ id: 'first', snapshot: { openState: 'open' } })
@@ -515,10 +521,18 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   const entry = () => screen.getByRole('button', { name: 'Session' })
   const editor = () => screen.getByRole('region', { name: 'Session' }).querySelector('[data-composer-input]')
   selectPanel('plugins')
-  await waitFor(() => expect(count(a)).toBe(2))
+  await waitFor(() => { expect(count(a)).toBe(2) })
   fireEvent.click(entry())
-  await waitFor(() => expect(editor()).toBeTruthy())
+  await waitFor(() => { expect(editor()).toBeTruthy() })
   expect(count(a)).toBe(3)
+  const original = editor()
+  const retained = retain.mock.calls.length
+  const title = screen.getByRole('heading', { name: 'Session' })
+  fireEvent.doubleClick(title)
+  expect(screen.getByRole('region', { name: 'Session' }).style.height).toBe('750px')
+  expect(editor()).toBe(original)
+  expect(count(a)).toBe(3)
+  expect(retain).toHaveBeenCalledTimes(retained)
   fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Collapse' }))
   expect(count(a)).toBe(3)
   fireEvent.click(entry())
@@ -526,10 +540,10 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   await act(async () => {
     first.release()
     const second = sessions.retain(b, { source: 'mainView' })
-    onTestFinished(() => second.release())
+    onTestFinished(() => { second.release() })
     await second.ready
   })
-  await waitFor(() => expect(editor()).toBeTruthy())
+  await waitFor(() => { expect(editor()).toBeTruthy() })
   expect(count(a)).toBe(1)
   expect(count(b)).toBe(2)
   fireEvent.pointerDown(document.body)
@@ -542,7 +556,7 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   expect(count(a)).toBe(1)
   selectPanel('plugins')
   fireEvent.click(entry())
-  await waitFor(() => expect(editor()).toBeTruthy())
+  await waitFor(() => { expect(editor()).toBeTruthy() })
   expect(retain).toHaveBeenCalledTimes(3)
   await act(async () => { await feature.dispose() })
   expect(count(b)).toBe(1)

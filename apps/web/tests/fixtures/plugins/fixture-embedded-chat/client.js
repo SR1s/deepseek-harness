@@ -47,6 +47,7 @@ window.__ModuleLoader__.load({
               onOpenChange: setOpen,
               sessionId,
               title: 'Task assistant',
+              sizePresets: true,
               draggable: true,
               initialPosition: { x: 24, y: 40 },
               initialSize: { width: 540, height: 560 },

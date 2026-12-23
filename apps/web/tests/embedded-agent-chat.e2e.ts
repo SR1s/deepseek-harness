@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
+import { chromium, type Locator } from 'playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import {
   captureStableAria,
@@ -16,11 +16,66 @@ import {
 } from './scaffold.ts'
 import { newEnglishPage, pinBrowserClock, WEB_FIXTURE_TIME } from './support.ts'
 
+const embeddedChat = {
+  dir: fileURLToPath(new URL('../../../packages/experimental/embedded-agent-chat', import.meta.url)),
+  enabled: true,
+}
 const packages = [
-  '../../../packages/experimental/embedded-agent-chat',
-  './fixtures/plugins/fixture-embedded-chat',
-].map(path => ({ dir: fileURLToPath(new URL(path, import.meta.url)), enabled: true }))
+  embeddedChat,
+  { dir: fileURLToPath(new URL('./fixtures/plugins/fixture-embedded-chat', import.meta.url)), enabled: true },
+]
 const source = new URL('../../../snapshots/web/seeded-history/session.v3.jsonl', import.meta.url)
+
+function panelGeometry(panel: Locator) {
+  return panel.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    const parent = node.parentElement!.getBoundingClientRect()
+    return [x - parent.x, y - parent.y, width, height]
+  })
+}
+
+it('cycles the plugin page panel from its displayed height in wide, narrow and short workspaces', async () => {
+  const scaffold = await launchWebScaffold({ profile: { packages: [embeddedChat] } })
+  onTestFinished(() => scaffold.close())
+  const browser = await chromium.launch()
+  onTestFinished(() => browser.close())
+  const page = await newEnglishPage(browser, 782)
+  const observed = watchConsole(page)
+  await page.goto(scaffold.authenticatedUrl)
+  await page.getByRole('navigation', { name: 'Global panels' }).getByRole('button', { name: 'Plugins', exact: true }).click()
+  const open = page.getByRole('button', { name: 'Session', exact: true })
+  await open.click()
+  const panel = page.getByRole('region', { name: 'Session', exact: true })
+  const title = panel.getByRole('heading', { name: 'Session' })
+  const geometry = () => panelGeometry(panel)
+  // The plugin page leaves a 16px margin on each side of the workspace.
+  await expect.poll(geometry).toEqual([1088, 150, 560, 600])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([948, 0, 700, 750])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([1200, 270, 448, 480])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([1088, 150, 560, 600])
+  await panel.getByLabel('Move panel with arrow keys').press('ArrowLeft')
+  await panel.getByLabel('Resize top edge').press('ArrowDown')
+  await expect.poll(geometry).toEqual([1078, 160, 560, 590])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([1078, 150, 560, 600])
+  await panel.getByRole('button', { name: 'Collapse' }).click()
+  await open.click()
+  await expect.poll(geometry).toEqual([1078, 150, 560, 600])
+  await page.setViewportSize({ width: 400, height: 932 })
+  await expect.poll(geometry).toEqual([0, 150, 368, 600])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([0, 30, 368, 720])
+  await page.setViewportSize({ width: 400, height: 320 })
+  await expect.poll(geometry).toEqual([0, 0, 368, 288])
+  await title.dblclick()
+  await expect.poll(geometry).toEqual([48, 0, 320, 288])
+  await title.dblclick()
+  expect(await geometry()).toEqual([48, 0, 320, 288])
+  expect(observed.pageErrors).toEqual([])
+})
 
 it('keeps a workspace on Chat when the same main session switches to Trajectory', async () => {
   const scaffold = await launchWebScaffold({ profile: { packages }, developerTools: true })
@@ -101,12 +156,7 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       await workspace.getByText('Reopen').click()
       await editor.waitFor()
       const left = panel.getByLabel('Resize left edge')
-      const geometry = async () =>
-        panel.evaluate((node) => {
-          const { x, y, width, height } = node.getBoundingClientRect()
-          const parent = node.parentElement!.getBoundingClientRect()
-          return [x - parent.x, y - parent.y, width, height]
-        })
+      const geometry = () => panelGeometry(panel)
       expect(await geometry()).toEqual([24, 40, 540, 560])
       await moveHandle.press('ArrowRight')
       await left.press('ArrowLeft')
@@ -142,6 +192,10 @@ it('keeps a workspace on Chat when the same main session switches to Trajectory'
       await expect.poll(geometry).toEqual([0, 190, 330, 490])
       await page.reload()
       await expect.poll(geometry).toEqual([130, 190, 470, 490])
+      await panel.getByRole('heading', { name: 'Task assistant' }).dblclick()
+      await expect.poll(geometry).toEqual([92, 136, 508, 544])
+      await page.reload()
+      await expect.poll(geometry).toEqual([92, 136, 508, 544])
       expect(observed.pageErrors).toEqual([])
     } finally {
       await browser.close()
@@ -185,6 +239,24 @@ it.skipIf(webSnapshotMode() === 'record')('keeps a running turn across dismissal
   await editor.fill('Explain how a conversation can continue in the background.')
   await editor.press('Enter')
   await expect.poll(() => existsSync(readyFile), { timeout: 15_000 }).toBe(true)
+  await stop.waitFor()
+  const original = await editor.elementHandle()
+  const draft = 'Keep this draft while the previous task is running. '.repeat(4)
+  await editor.fill(draft)
+  const queue = panel.getByRole('button', { name: 'Queue message' })
+  await queue.waitFor()
+  const title = panel.getByRole('heading', { name: 'Task assistant' })
+  for (const height of [600, 435, 544]) {
+    await title.dblclick()
+    await expect.poll(async () => (await panelGeometry(panel))[3]).toBe(height)
+    expect(await editor.evaluate((node, before) => node === before, original)).toBe(true)
+    expect(await editor.textContent()).toBe(draft)
+    expect(await queue.isVisible()).toBe(true)
+    expect(reasons).toEqual([])
+  }
+  await editor.press('ControlOrMeta+a')
+  await editor.press('Backspace')
+  await expect.poll(() => editor.textContent()).toBe('')
   await stop.waitFor()
   await page.mouse.click(320, 430)
   await panel.waitFor({ state: 'detached' })

@@ -25,11 +25,11 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的「会话」，即可查看当前会话。没有选中会话时，面板会提示选择会话。拖动标题可移动面板，拖动任一边缘或角可调整大小。收起面板或点击面板外部，按钮会重新出现。在同一页面重新展开时，面板保留调整后的位置和大小。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
+在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的「会话」，即可查看当前会话。没有选中会话时，面板会提示选择会话。拖动标题可移动面板，拖动任一边缘或角可调整大小。双击标题可按小、中、大三档循环切换。收起面板或点击面板外部，按钮会重新出现。在同一页面重新展开时，面板保留调整后的位置和大小。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
 
 在其他工作区嵌入面板时，TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得所需的面板组件。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
 
-工作区自行控制布局时，使用 [`AgentChatView`](src/client/panel/props.ts)。传入必填的 `open` 和 `rect`。按下指针或方向键后，面板先预览调整效果。释放时若矩形有变化，`onRectChange(next, start)` 收到一次目标矩形和手势起始时的显示矩形。回传新值即接受，保留原值即拒绝。取消操作或仅改变容器尺寸不会触发请求。可从 `layoutRef.current` 读取当前 `containerSize` 和含预览的 `displayRect`，收起后该值为 `null`。
+工作区自行控制布局时，使用 [`AgentChatView`](src/client/panel/props.ts)。传入必填的 `open` 和 `rect`。按下指针或方向键后，面板先预览调整效果。释放时若矩形有变化，`onRectChange(next, start)` 收到一次目标矩形和手势起始时的显示矩形。回传新值即接受，保留原值即拒绝。取消操作或仅改变容器尺寸不会触发请求。可从 `layoutRef.current` 读取当前 `containerSize` 和含预览的 `displayRect`，收起后该值为 `null`。双击标题时，可选的 `onTitleDoubleClick` 回调会收到相同的布局信息。标题栏按钮单独处理点击。
 
 标题栏默认没有操作按钮。通过 `actions` 提供按钮的稳定 ID、图标组件、已翻译的标签和点击回调。传入 `onClick: undefined` 可禁用按钮并保留提示。用 `alert` 展示操作错误。`onOutsidePointerDown` 收到原生事件，工作区可按 `event.composedPath()` 排除自己的入口，再决定是否收起。
 
@@ -58,7 +58,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
         sessionId={sessionId}
         title="Task assistant"
         initialPosition={{ x: 24, y: 24 }}
-        initialSize={{ width: 560, height: 600 }}
+        sizePresets
         persistenceKey="tasks.chat"
         draggable
         resizable={['top', 'left', 'top-left']}
@@ -72,7 +72,9 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 父容器须有明确尺寸。`FloatingAgentChatView` 默认固定在 (0, 0)，宽 560、高 600。面板使用二级标题，屏幕阅读器也会用该标题识别面板。可启用标题拖动，设置 `resizable` 为 true 开放全部八个方位，或指定允许的方位。聚焦可拖动的标题或缩放手柄后，用方向键调整。约束冲突时，父容器和 `maxSize` 限制 `minSize`。
 
-可拖动或缩放的 `FloatingAgentChatView` 仅在提供 `persistenceKey` 时使用浏览器 `localStorage`，键为 `dsh.embedded-agent-chat.<persistenceKey>`，仅保存坐标和宽高。省略该属性即停止读写，删除对应存储项可清除布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
+设置 `sizePresets` 可启用插件页面使用的[标题双击行为](src/client/behaviors/size-presets.ts)。优先恢复已保存的布局，其次采用 `initialSize`，两者都没有时在首次测得有效尺寸后使用中档。小、中、大三档分别取当前父容器高度的 64%、80% 和 100%。宽度按 14:15 的宽高比推导，宽度受限时保留高度。每次双击切换到比当前显示高度更高的下一档，达到最大档后回到小档，自动跳过约束后尺寸相同的档位。空间允许时，面板右下角保持原位。切换尺寸会保留编辑器、草稿和运行中的回合。
+
+启用拖动、缩放或预设尺寸的 `FloatingAgentChatView` 仅在提供 `persistenceKey` 时使用浏览器 `localStorage`，键为 `dsh.embedded-agent-chat.<persistenceKey>`，仅保存坐标和宽高。省略该属性即停止读写，删除对应存储项可清除布局。浏览器取消拖动或缩放时，面板恢复到操作前的位置和尺寸，不写入存储。没有有效布局时使用初始属性。每套布局使用独立的键。存储失败时面板仍可在内存中使用。切换会话保留布局，更换 React key 则重新初始化实例。
 
 -----
 

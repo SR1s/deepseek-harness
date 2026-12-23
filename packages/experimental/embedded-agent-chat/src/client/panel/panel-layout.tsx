@@ -22,6 +22,7 @@ const layoutPropsKeys = [
   'rect',
   'onRectChange',
   'layoutRef',
+  'onTitleDoubleClick',
   'minSize',
   'maxSize',
   'draggable',
@@ -29,6 +30,18 @@ const layoutPropsKeys = [
 ] as const satisfies readonly (keyof AgentChatViewInternalProps)[]
 
 type LayoutProps = Pick<AgentChatViewInternalProps, typeof layoutPropsKeys[number]>
+
+interface GripProps {
+  handle: PanelTransform['handle']
+  label: string
+  rect: FloatRect
+  onTransform: (transform: PanelTransform, phase: GesturePhase) => void
+  onDoubleClick?: () => void
+  children?: ReactNode
+}
+
+const sharedGripPropsKeys = ['rect', 'onTransform'] as const satisfies readonly (keyof GripProps)[]
+type SharedGripProps = Pick<GripProps, typeof sharedGripPropsKeys[number]>
 
 /**
  * Constrain the owner's rectangle for display and discard previews when the panel closes.
@@ -80,14 +93,19 @@ export function usePanelLayout(props: LayoutProps) {
   }
 
   const displayRect = preview ? clampRect(preview.rect, containerSize, props) : bounded
-  useImperativeHandle(layoutRef, () => ({ containerSize, displayRect }), [containerSize, displayRect])
+  const layout = { containerSize, displayRect }
+  useImperativeHandle(layoutRef, () => layout, [layout])
   const { x, y, width, height } = displayRect
+  const gripProps: SharedGripProps = { rect: displayRect, onTransform: updateRect }
 
   return {
     containerRef,
+    onTitleDoubleClick: () => {
+      props.onTitleDoubleClick?.(layout)
+    },
     panelStyle: { left: x, top: y, width, height },
     resizeHandles: handles,
-    gripProps: { rect: displayRect, onTransform: updateRect },
+    gripProps,
   }
 }
 
@@ -96,19 +114,7 @@ export function usePanelLayout(props: LayoutProps) {
  * @param props - The handle, its accessible label and the panel's gesture bindings.
  * @returns A focusable move or resize handle.
  */
-export function Grip({
-  handle,
-  label,
-  rect,
-  onTransform,
-  children,
-}: {
-  handle: PanelTransform['handle']
-  label: string
-  rect: FloatRect
-  onTransform: (transform: PanelTransform, phase: GesturePhase) => void
-  children?: ReactNode
-}) {
+export function Grip({ handle, label, rect, onTransform, onDoubleClick, children }: GripProps) {
   const startRectRef = useRef(rect)
   const bind = useDrag(({ first, last, canceled, movement: [dx, dy], event }) => {
     if (event.type.startsWith('key')) {
@@ -130,6 +136,7 @@ export function Grip({
   return (
     <div
       {...bind()}
+      onDoubleClick={onDoubleClick}
       className={handle === 'move' ? css.drag : css.grip}
       data-handle={handle}
       tabIndex={0}
