@@ -99,6 +99,7 @@ export function usePanelLayout(props: LayoutProps) {
   const gripProps: SharedGripProps = { rect: displayRect, onTransform: updateRect }
 
   return {
+    layout,
     containerRef,
     onTitleDoubleClick: () => {
       props.onTitleDoubleClick?.(layout)

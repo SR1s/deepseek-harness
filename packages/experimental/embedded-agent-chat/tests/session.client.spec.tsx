@@ -153,9 +153,9 @@ it('keeps the installation and bound Session fields out of the view keys', () =>
   }
 })
 
-it('exposes only the two bound views and shows a controlled fallback before services are ready', async () => {
+it('exposes the three bound components and shows a controlled fallback before services are ready', async () => {
   await runtime.mount(plugin)
-  expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView', 'FloatingAgentChatView'])
+  expect(Object.keys(runtime.ctx.embeddedAgentChat)).toEqual(['AgentChatView', 'FloatingAgentChatView', 'CodexAgentChatViewDock'])
   expect(Object.keys(plugin).sort()).toEqual(['apply', 'inject'])
   const { AgentChatView, FloatingAgentChatView } = runtime.ctx.embeddedAgentChat
   expectTypeOf<ComponentProps<typeof AgentChatView>>().toEqualTypeOf<plugin.AgentChatViewProps>()
@@ -354,7 +354,7 @@ function selectPanel(activePanelId: string | null) {
   act(() => { runtime.panelInfo.set({ activePanelId: activePanelId as MainPanelId | null }) })
 }
 
-it('uses the public floating view without the renderer bridge and resets on leaving a sidebar page', async () => {
+it('uses the public Dock without the renderer bridge and resets on leaving a sidebar page', async () => {
   await declareShell()
   const { ctx, slots } = runtime
   const feature = await ctx.inject(['slots', 'embeddedAgentChat', 'uiSession', 'layout'], pluginsChatInjection)
@@ -363,21 +363,14 @@ it('uses the public floating view without the renderer bridge and resets on leav
   expect(view.container.textContent).toBe('')
   const provide = () => ctx.provide('embeddedAgentChat', {
     AgentChatView: () => null,
-    FloatingAgentChatView: ({ open, title, onOpenChange }) => (
-      <button hidden={!open} onClick={() => { onOpenChange(false, 'collapse-button') }}>{title} panel</button>
-    ),
+    FloatingAgentChatView: () => null,
+    CodexAgentChatViewDock: ({ title }: plugin.CodexAgentChatViewDockProps) => <button>{title}</button>,
   })
   let remove!: () => void
   await act(async () => { remove = provide() })
   const entry = () => screen.getByRole('button', { name: '会话' })
-  const panel = screen.getByText('会话 panel')
-  expect(panel.hidden).toBe(true)
-  fireEvent.click(entry())
-  expect(screen.getAllByRole('button')).toEqual([panel])
-  fireEvent.click(panel)
-  expect(panel.hidden).toBe(true)
-  fireEvent.click(entry())
-  expect(panel.hidden).toBe(false)
+  const panel = entry()
+
   selectPanel('settings')
   expect(panel.isConnected).toBe(false)
   expect(view.container.textContent).toBe('')
@@ -389,7 +382,7 @@ it('uses the public floating view without the renderer bridge and resets on leav
   expect(entry()).toBeDefined()
   await act(async () => { await feature.dispose() })
   expect(slots.entries('shell.overlay')).toHaveLength(0)
-  expect(ctx.embeddedAgentChat.FloatingAgentChatView).toBeDefined()
+  expect(ctx.embeddedAgentChat.CodexAgentChatViewDock).toBeDefined()
 })
 
 it('follows sidebar registrations and starts collapsed on each newly selected plugin page', async () => {
@@ -405,6 +398,7 @@ it('follows sidebar registrations and starts collapsed on each newly selected pl
   expect(entry()).toBeNull()
   const disconnectLayout = connectLayout()
   fireEvent.click(await screen.findByRole('button', { name: 'Session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   expect(entry()).toBeNull()
   expect(panel()).toBeTruthy()
   selectPanel('plugins')
@@ -418,6 +412,7 @@ it('follows sidebar registrations and starts collapsed on each newly selected pl
   expect(entry()).toBeNull()
   const remove = registerSidebarPanel('task')
   fireEvent.click(await screen.findByRole('button', { name: 'Session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   expect(panel()).toBeTruthy()
   await act(async () => { remove() })
   expect(panel()).toBeNull()
@@ -438,6 +433,7 @@ it('moves and resizes the sidebar chat only for the lifetime of its page', async
   renderWorkspace(null)
   const open = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
     return screen.getByRole('region', { name: 'Session' })
   }
   selectPanel('schedules')
@@ -459,10 +455,14 @@ it('moves and resizes the sidebar chat only for the lifetime of its page', async
   }
   const adjusted = { left: '273px', top: '72px', width: '577px', height: '618px' }
   expect(panel.style).toMatchObject(adjusted)
-  fireEvent.click(within(panel).getByRole('button', { name: 'Collapse' }))
+  fireEvent.click(within(panel).getByRole('button', { name: 'Minimize' }))
   expect(open().style).toMatchObject(adjusted)
   fireEvent.pointerDown(document.body)
-  expect(open().style).toMatchObject(adjusted)
+  const prompt = screen.getByRole('button', { name: 'Write a message' })
+  expect(prompt.parentElement?.style).toMatchObject({ right: '110px', bottom: '70px', width: '577px' })
+  fireEvent.pointerDown(document.body)
+  fireEvent.click(prompt)
+  expect(panel.style).toMatchObject(adjusted)
   fireEvent.doubleClick(screen.getByRole('heading', { name: 'Session' }))
   expect(screen.getByRole('region', { name: 'Session' }).style).toMatchObject({
     left: '141px', top: '0px', width: '709px', height: '760px',
@@ -480,6 +480,13 @@ it('keeps the Plugins page interactive through runtime and locale changes, colla
   expect(screen.queryByText('会话')).toBeNull()
   selectPanel('plugins')
   fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  const compact = screen.getByRole('button', { name: '输入消息' })
+  expect(screen.queryByRole('region')).toBeNull()
+  fireEvent.pointerDown(document.body)
+  expect(compact.isConnected).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: '最小化' }))
+  fireEvent.click(screen.getByRole('button', { name: '会话' }))
+  fireEvent.click(screen.getByRole('button', { name: '输入消息' }))
   expect(screen.getByRole('alert').textContent).toContain('对话服务暂不可用')
   const region = screen.getByRole('region', { name: '会话' })
   await act(async () => { connect() })
@@ -494,10 +501,10 @@ it('keeps the Plugins page interactive through runtime and locale changes, colla
   expect(fireEvent.pointerDown(outside)).toBe(true)
   fireEvent.click(outside)
   expect(click).toHaveBeenCalledOnce()
-  expect(region.isConnected).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: 'Session' }))
+  expect(region.hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   act(() => { locale.setLocale('zh') })
-  fireEvent.click(screen.getByRole('button', { name: '收起' }))
+  fireEvent.click(screen.getByRole('button', { name: '最小化' }))
   act(() => { locale.setLocale('en') })
   expect(screen.getByRole('button', { name: 'Session' })).toBeDefined()
   await act(async () => { removeLocale() })
@@ -523,9 +530,11 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   selectPanel('plugins')
   await waitFor(() => { expect(count(a)).toBe(2) })
   fireEvent.click(entry())
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   await waitFor(() => { expect(editor()).toBeTruthy() })
   expect(count(a)).toBe(3)
   const original = editor()
+  await waitFor(() => { expect(document.activeElement).toBe(original) })
   const retained = retain.mock.calls.length
   const title = screen.getByRole('heading', { name: 'Session' })
   fireEvent.doubleClick(title)
@@ -533,9 +542,12 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   expect(editor()).toBe(original)
   expect(count(a)).toBe(3)
   expect(retain).toHaveBeenCalledTimes(retained)
-  fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Collapse' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Minimize' }))
   expect(count(a)).toBe(3)
   fireEvent.click(entry())
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
+  expect(editor()).toBe(original)
+  expect(document.activeElement).toBe(original)
   retain.mockClear()
   await act(async () => {
     first.release()
@@ -548,7 +560,7 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   expect(count(b)).toBe(2)
   fireEvent.pointerDown(document.body)
   expect(count(b)).toBe(2)
-  fireEvent.click(entry())
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   fireEvent.click(within(screen.getByRole('region', { name: 'Session' })).getByRole('button', { name: 'Open full session' }))
   expect(openSession).toHaveBeenCalledExactlyOnceWith(b)
   selectPanel(null)
@@ -556,6 +568,7 @@ it('follows mainView, keeps ready references on collapse and releases only its o
   expect(count(a)).toBe(1)
   selectPanel('plugins')
   fireEvent.click(entry())
+  fireEvent.click(screen.getByRole('button', { name: 'Write a message' }))
   await waitFor(() => { expect(editor()).toBeTruthy() })
   expect(retain).toHaveBeenCalledTimes(3)
   await act(async () => { await feature.dispose() })

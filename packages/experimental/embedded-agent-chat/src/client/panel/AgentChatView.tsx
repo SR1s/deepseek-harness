@@ -28,18 +28,21 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
     const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
     const sessionId = id?.trim() ? SessionId(id) : undefined
     const session = useChatSession(runtime, sessionId, open)
-    if (!open) return null
-    return <AgentChatViewInternal {...props} runtime={runtime} t={t} sessionId={sessionId} {...session} />
+    if (!open && !props.renderClosed) return null
+    return <AgentChatViewInternal open={open} {...props} runtime={runtime} t={t} sessionId={sessionId} {...session} />
   }
 }
 
-function AgentChatViewInternal(props: AgentChatViewInternalProps) {
+function AgentChatViewInternal(props: AgentChatViewInternalProps & { open: boolean }) {
   const { onOutsidePointerDown, title, icon, draggable, className, actions, alert, runtime, t, sessionId, result, retry } = props
-  const { containerRef, onTitleDoubleClick, panelStyle, resizeHandles, gripProps } = usePanelLayout(props)
+  const { open, renderClosed } = props
+  const { layout, containerRef, onTitleDoubleClick, panelStyle, resizeHandles, gripProps } = usePanelLayout(
+    open ? props : { ...props, draggable: false, resizable: false },
+  )
   const titleId = useId()
 
   useEffect(function listenForOutsidePresses() {
-    if (!onOutsidePointerDown) return
+    if (!open || !onOutsidePointerDown) return
 
     const outside = (event: PointerEvent) => {
       if (!panelPresses.has(event)) onOutsidePointerDown(event)
@@ -48,11 +51,12 @@ function AgentChatViewInternal(props: AgentChatViewInternalProps) {
     return () => {
       document.removeEventListener('pointerdown', outside)
     }
-  }, [onOutsidePointerDown])
+  }, [open, onOutsidePointerDown])
 
   return (
     <div ref={containerRef} className={css.area}>
       <section
+        hidden={!open}
         aria-labelledby={titleId}
         className={clsx(css.panel, className)}
         style={panelStyle}
@@ -86,6 +90,7 @@ function AgentChatViewInternal(props: AgentChatViewInternalProps) {
           <Grip key={handle} handle={handle} label={t(handle)} {...gripProps} />
         ))}
       </section>
+      {!open && renderClosed?.(layout)}
     </div>
   )
 }

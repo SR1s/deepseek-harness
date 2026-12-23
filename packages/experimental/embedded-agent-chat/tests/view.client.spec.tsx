@@ -289,3 +289,25 @@ it('keeps a saved layout when a constrained gesture is cancelled or cannot move'
   expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ x: 0, y: 55, width: 220, height: 200 })
   expect(region.style.left).toBe('0px')
 })
+
+it('anchors both Dock entries to the restored panel and follows temporary workspace limits', () => {
+  const { CodexAgentChatViewDock } = runtime.ctx.embeddedAgentChat
+  const key = 'dsh.embedded-agent-chat.dock'
+  const saved = JSON.stringify({ x: 25, y: 20, width: 400, height: 350 })
+  localStorage.setItem(key, saved)
+  render(<CodexAgentChatViewDock title="Task" persistenceKey="dock" />)
+  const launcher = screen.getByRole('button', { name: 'Task' })
+  expect(launcher.style).toMatchObject({ right: '175px', bottom: '130px' })
+  fireEvent.click(launcher)
+  const prompt = screen.getByRole('button', { name: '输入消息' })
+  resize(220, 180)
+  expect(prompt.parentElement?.style).toMatchObject({ right: '0px', bottom: '0px', width: '220px' })
+  fireEvent.click(prompt)
+  const panel = screen.getByRole('region')
+  expect(panel.style).toMatchObject({ width: '220px', height: '180px' })
+  resize(600, 500)
+  expect(panel.style).toMatchObject({ left: '25px', top: '20px', width: '400px', height: '350px' })
+  fireEvent.click(screen.getByRole('button', { name: '最小化' }))
+  expect(screen.getByRole('button', { name: 'Task' }).style).toMatchObject({ right: '175px', bottom: '130px' })
+  expect(localStorage.getItem(key)).toBe(saved)
+})

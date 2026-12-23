@@ -40,6 +40,8 @@ export interface AgentChatViewInternalProps extends
   ReturnType<typeof useChatSession>,
   SizeConstraints {
   sessionId: SessionId | undefined
+  /** Render a replacement at the measured layout while keeping the closed panel mounted. */
+  renderClosed?: (layout: AgentChatLayout) => ReactNode
   /** Visible level-two heading and accessible name of this panel. */
   title: string
   /** Enable movement with the title or arrow keys. Defaults to false. */
@@ -66,6 +68,7 @@ export interface AgentChatViewInternalProps extends
 
 /** Inputs passed through to the panel without binding the installation or converting the Session ID. */
 export const agentChatViewPropsKeys = [
+  'renderClosed',
   'title',
   'minSize',
   'maxSize',
@@ -84,7 +87,7 @@ export const agentChatViewPropsKeys = [
 
 /** The owner commits visibility and layout. The view never reads or writes storage. */
 export interface AgentChatViewProps extends Pick<AgentChatViewInternalProps, typeof agentChatViewPropsKeys[number]> {
-  /** Collapsing unmounts the editor and keeps an opened Session retained. */
+  /** Unless renderClosed is supplied, collapsing unmounts the editor and keeps an opened Session retained. */
   open: boolean
   /** Blank selects no Session. Other IDs are matched exactly, including spaces. */
   sessionId?: string | null

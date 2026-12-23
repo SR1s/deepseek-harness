@@ -8,7 +8,7 @@ function allowed(source: string, target: string): boolean {
   // Only the two DSH discovery files can forward to the actual entries.
   if (source === 'index.ts') return target === 'host.ts'
   if (source === 'client/index.ts') {
-    return target === 'client.tsx' || target === 'client/floating.tsx' || target === 'client/panel/props.ts'
+    return target === 'client.tsx' || target === 'client/dock.tsx' || target === 'client/floating.tsx' || target === 'client/panel/props.ts'
   }
   if (target === 'client/index.ts') return false
   const business = 'client/plugins-chat/'
