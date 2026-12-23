@@ -1,0 +1,120 @@
+.area {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: clip;
+  pointer-events: auto;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  border-radius: 16px;
+  box-shadow: var(--dsw-elevation-panel);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.heading,
+.drag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  border-radius: 6px;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.drag,
+.grip {
+  touch-action: none;
+  user-select: none;
+}
+
+.drag {
+  cursor: grab;
+}
+.drag:active {
+  cursor: grabbing;
+}
+
+.grip {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+}
+
+.grip[data-handle^='top'] {
+  top: 0;
+}
+.grip[data-handle^='bottom'] {
+  bottom: 0;
+}
+.grip[data-handle$='left'] {
+  left: 0;
+}
+.grip[data-handle$='right'] {
+  right: 0;
+}
+
+.grip[data-handle='left'],
+.grip[data-handle='right'] {
+  top: 14px;
+  bottom: 14px;
+  height: auto;
+  cursor: ew-resize;
+}
+
+.grip[data-handle='top'],
+.grip[data-handle='bottom'] {
+  left: 14px;
+  right: 14px;
+  width: auto;
+  cursor: ns-resize;
+}
+
+.grip[data-handle*='-'] {
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+.grip[data-handle='top-right'],
+.grip[data-handle='bottom-left'] {
+  cursor: nesw-resize;
+}
+
+.drag:focus-visible,
+.grip:focus-visible {
+  outline: 2px solid var(--dsw-alias-link);
+  outline-offset: -2px;
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: embedded-agent-chat
+      name: '@deepseek-ai/dsh-embedded-agent-chat'

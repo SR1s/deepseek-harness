@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-12-embedded-agent-chat.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-12-embedded-agent-chat.md
+/agent-note-renderer-ownership-for-embedded-chat:
+  en: adc4b02e7817e234
+  zh: 88976e3d0486d05b
+/agent-note-renderer-ownership-for-embedded-chat/problem:
+  en: ed7183a1163e3546
+  zh: 18e4381189fab658
+/agent-note-renderer-ownership-for-embedded-chat/decision:
+  en: 3db927e5f9cd41cd
+  zh: ceb97325f1e420f6
+/agent-note-renderer-ownership-for-embedded-chat/alternatives-considered:
+  en: 86df9cfa956fee07
+  zh: c618cc5f5e923681
+/agent-note-renderer-ownership-for-embedded-chat/consequences:
+  en: bc4cabce4fcae3e2
+  zh: bb17c938dc7d4ab2
