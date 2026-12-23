@@ -56,6 +56,7 @@ function PluginsChatView({ useSessions, useTitle, FloatingAgentChatView }: Omit<
         title={title}
         initialPosition={bottomRight}
         minSize={minSize}
+        sizePresets
         draggable
         resizable
       />

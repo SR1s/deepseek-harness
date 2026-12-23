@@ -24,11 +24,11 @@ Keep a task and its conversation visible together in a Web workspace. Enabling t
 
 ## Use this package
 
-Enable this bundle in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. Open a plugin page from the left sidebar and select **Session** in the lower right to see the current session or a prompt to select one. Drag the title to move the panel or drag any edge or corner to resize it. Collapse the panel or press outside it to return to the button. Reopening it on the same page restores your layout. Each plugin page starts collapsed, even when switching directly between pages. Returning to the conversation removes both the panel and its button. Only **Open full session** navigates to the conversation.
+Enable this bundle in a DSH `0.3.0-rc.2` Web profile. Its [patch](cordis.patch.yml) loads one plugin. Open a plugin page from the left sidebar and select **Session** in the lower right to see the current session or a prompt to select one. Drag the title to move the panel or drag any edge or corner to resize it. Double-click the title to cycle through Small, Medium and Large. Collapse the panel or press outside it to return to the button. Reopening it on the same page restores your layout. Each plugin page starts collapsed, even when switching directly between pages. Returning to the conversation removes both the panel and its button. Only **Open full session** navigates to the conversation.
 
 To embed a panel elsewhere, load the service declaration with `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'`. Declare `embeddedAgentChat` in the business Client plugin's `inject` list. In `apply`, get the panel component from the service. Render it in a workspace under a DSH Slot such as `main`. The workspace can use the view directly without forwarding renderer props. The [example consumer](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js) mounts a workspace this way.
 
-For workspace-owned layout, use [`AgentChatView`](src/client/panel/props.ts) with required `open` and `rect`. Pointer and arrow-key gestures preview locally. On release, `onRectChange(next, start)` reports the changed rectangle and the displayed starting rectangle once. Pass the new value back to accept it or keep the previous value to reject it. Cancellation and container resizing alone produce no request. Read `containerSize` and `displayRect`, including previews, from `layoutRef.current` while open. The ref clears to `null` on collapse.
+For workspace-owned layout, use [`AgentChatView`](src/client/panel/props.ts) with required `open` and `rect`. Pointer and arrow-key gestures preview locally. On release, `onRectChange(next, start)` reports the changed rectangle and the displayed starting rectangle once. Pass the new value back to accept it or keep the previous value to reject it. Cancellation and container resizing alone produce no request. Read `containerSize` and `displayRect`, including previews, from `layoutRef.current` while open. The ref clears to `null` on collapse. The optional `onTitleDoubleClick` handler receives the same layout when you double-click the heading. Title bar buttons are separate.
 
 The heading starts without buttons. Supply `actions` with stable IDs, icon components, translated labels and click handlers. Pass `onClick: undefined` to disable a button and keep its tooltip. Supply `alert` for action errors. The workspace can inspect the native `onOutsidePointerDown` event's `composedPath()` to exclude its own launcher before deciding whether to collapse.
 
@@ -57,7 +57,7 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
         sessionId={sessionId}
         title="Task assistant"
         initialPosition={{ x: 24, y: 24 }}
-        initialSize={{ width: 560, height: 600 }}
+        sizePresets
         persistenceKey="tasks.chat"
         draggable
         resizable={['top', 'left', 'top-left']}
@@ -71,7 +71,9 @@ The title bar calls `onOpenChange(false, 'collapse-button')`. Pressing outside a
 
 Give the parent a definite size. `FloatingAgentChatView` defaults to a fixed 560 × 600 panel at (0, 0). The title is a level-two heading and names the panel for screen readers. Enable dragging on the title, and set `resizable` to true for all eight handles or select individual directions. Focus a handle or the movable title and press the arrow keys. The parent and `maxSize` cap `minSize` when they conflict.
 
-An interactive `FloatingAgentChatView` with a `persistenceKey` saves only the four coordinates and dimensions in browser `localStorage` under `dsh.embedded-agent-chat.<persistenceKey>`. Omit the key to stop reads and writes. Remove the stored item to forget the layout. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
+Set `sizePresets` to enable the [title double-click behavior](src/client/behaviors/size-presets.ts) used on plugin pages. A saved layout takes precedence over `initialSize`, followed by Medium on the first nonempty measurement. Small, Medium and Large use 64%, 80% and 100% of the current parent height. Width follows a 14:15 ratio until it reaches a width limit. Each double-click selects the next taller size or wraps to Small, skipping duplicates after constraints. The lower-right corner stays in place when possible. Switching sizes keeps the editor, draft and running turn intact.
+
+A `FloatingAgentChatView` with a `persistenceKey` and dragging, resizing or presets enabled saves only the four coordinates and dimensions in browser `localStorage` under `dsh.embedded-agent-chat.<persistenceKey>`. Omit the key to stop reads and writes. Remove the stored item to forget the layout. If the browser cancels a move or resize, the panel returns to its starting position and size without writing to storage. The initial props apply when no valid layout exists. Choose a unique key per layout. Storage failures leave the panel usable in memory. Changing the session preserves the layout. A new React key initializes a new instance.
 
 -----
 

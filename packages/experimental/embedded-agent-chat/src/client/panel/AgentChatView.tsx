@@ -35,7 +35,7 @@ export function agentChatViewFor(store: ObservableSnapshot<AgentChatDependencies
 
 function AgentChatViewInternal(props: AgentChatViewInternalProps) {
   const { onOutsidePointerDown, title, icon, draggable, className, actions, alert, runtime, t, sessionId, result, retry } = props
-  const { containerRef, panelStyle, resizeHandles, gripProps } = usePanelLayout(props)
+  const { containerRef, onTitleDoubleClick, panelStyle, resizeHandles, gripProps } = usePanelLayout(props)
   const titleId = useId()
 
   useEffect(function listenForOutsidePresses() {
@@ -59,7 +59,12 @@ function AgentChatViewInternal(props: AgentChatViewInternalProps) {
         onPointerDownCapture={(event) => { panelPresses.add(event.nativeEvent) }}
       >
         <header className={css.header}>
-          <PanelHeading draggable={draggable} moveLabel={t('move')} gripProps={gripProps}>
+          <PanelHeading
+            draggable={draggable}
+            moveLabel={t('move')}
+            gripProps={gripProps}
+            onDoubleClick={onTitleDoubleClick}
+          >
             {icon}
             <h2 id={titleId} className={css.title}>
               {title}
@@ -88,14 +93,15 @@ function AgentChatViewInternal(props: AgentChatViewInternalProps) {
 type PanelHeadingProps = PropsWithChildren<{
   draggable: AgentChatViewInternalProps['draggable']
   moveLabel: string
+  onDoubleClick: () => void
   gripProps: ReturnType<typeof usePanelLayout>['gripProps']
 }>
 
-function PanelHeading({ draggable, moveLabel, gripProps, children }: PanelHeadingProps) {
-  if (!draggable) return <div className={css.heading}>{children}</div>
+function PanelHeading({ draggable, moveLabel, gripProps, onDoubleClick, children }: PanelHeadingProps) {
+  if (!draggable) return <div className={css.heading} onDoubleClick={onDoubleClick}>{children}</div>
 
   return (
-    <Grip handle="move" label={moveLabel} {...gripProps}>
+    <Grip handle="move" label={moveLabel} onDoubleClick={onDoubleClick} {...gripProps}>
       {children}
     </Grip>
   )

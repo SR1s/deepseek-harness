@@ -22,6 +22,7 @@ const layoutPropsKeys = [
   'rect',
   'onRectChange',
   'layoutRef',
+  'onTitleDoubleClick',
   'minSize',
   'maxSize',
   'draggable',
@@ -80,11 +81,15 @@ export function usePanelLayout(props: LayoutProps) {
   }
 
   const displayRect = preview ? clampRect(preview.rect, containerSize, props) : bounded
-  useImperativeHandle(layoutRef, () => ({ containerSize, displayRect }), [containerSize, displayRect])
+  const layout = { containerSize, displayRect }
+  useImperativeHandle(layoutRef, () => layout, [layout])
   const { x, y, width, height } = displayRect
 
   return {
     containerRef,
+    onTitleDoubleClick: () => {
+      props.onTitleDoubleClick?.(layout)
+    },
     panelStyle: { left: x, top: y, width, height },
     resizeHandles: handles,
     gripProps: { rect: displayRect, onTransform: updateRect },
@@ -101,12 +106,14 @@ export function Grip({
   label,
   rect,
   onTransform,
+  onDoubleClick,
   children,
 }: {
   handle: PanelTransform['handle']
   label: string
   rect: FloatRect
   onTransform: (transform: PanelTransform, phase: GesturePhase) => void
+  onDoubleClick?: () => void
   children?: ReactNode
 }) {
   const startRectRef = useRef(rect)
@@ -130,6 +137,7 @@ export function Grip({
   return (
     <div
       {...bind()}
+      onDoubleClick={onDoubleClick}
       className={handle === 'move' ? css.drag : css.grip}
       data-handle={handle}
       tabIndex={0}
