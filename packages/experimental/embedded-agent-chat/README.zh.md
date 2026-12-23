@@ -25,11 +25,13 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的「会话」，即可查看当前会话。没有选中会话时，面板会提示选择会话。拖动标题可移动面板，拖动任一边缘或角可调整大小。双击标题可按小、中、大三档循环切换。收起面板或点击面板外部，按钮会重新出现。在同一页面重新展开时，面板保留调整后的位置和大小。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
+在 DSH `0.3.0-rc.2` Web 配置中启用本组合包。[补丁](cordis.patch.yml)加载一个插件。从左侧栏打开任一插件页面，点击右下角的圆形「会话」按钮，再点击「输入消息」，即可展开面板并聚焦输入框。没有选中会话时，面板会提示选择会话。拖动标题可移动面板，拖动任一边缘或角可调整大小。双击标题可按小、中、大三档循环切换。点击面板外部会回到紧凑入口，再次点击外部仍保留入口。两种标题栏的最小化按钮都可返回圆形入口。在同一页面重新展开时，面板保留调整后的位置和大小。进入每个插件页面时，面板都默认收起，直接切换插件页面时也一样。回到会话页面后，面板和按钮一起消失。只有「打开完整会话」会跳转到会话页面。
 
 在其他工作区嵌入面板时，TypeScript 调用方通过 `import type {} from '@deepseek-ai/dsh-embedded-agent-chat/client'` 引入服务声明。业务 Client 插件在 `inject` 中声明 `embeddedAgentChat`，在 `apply` 中从该服务取得所需的面板组件。将工作区挂载到 `main` 等 DSH 插槽下，即可直接渲染面板，无需转交渲染器属性。[示例调用方](../../../apps/web/tests/fixtures/plugins/fixture-embedded-chat/client.js)展示了如何挂载工作区。
 
-工作区自行控制布局时，使用 [`AgentChatView`](src/client/panel/props.ts)。传入必填的 `open` 和 `rect`。按下指针或方向键后，面板先预览调整效果。释放时若矩形有变化，`onRectChange(next, start)` 收到一次目标矩形和手势起始时的显示矩形。回传新值即接受，保留原值即拒绝。取消操作或仅改变容器尺寸不会触发请求。可从 `layoutRef.current` 读取当前 `containerSize` 和含预览的 `displayRect`，收起后该值为 `null`。双击标题时，可选的 `onTitleDoubleClick` 回调会收到相同的布局信息。标题栏按钮单独处理点击。
+需要上述三态交互时，在有明确尺寸和定位的容器中渲染 `<CodexAgentChatViewDock title={title} sessionId={sessionId} />`。这个三级组件让[入口和浮窗](src/client/dock.tsx)共用显示矩形的右下角。可传入 `persistenceKey` 跨挂载保存布局。
+
+工作区自行控制布局时，使用 [`AgentChatView`](src/client/panel/props.ts)。传入必填的 `open` 和 `rect`。按下指针或方向键后，面板先预览调整效果。释放时若矩形有变化，`onRectChange(next, start)` 收到一次目标矩形和手势起始时的显示矩形。回传新值即接受，保留原值即拒绝。取消操作或仅改变容器尺寸不会触发请求。可从 `layoutRef.current` 读取当前 `containerSize` 和含预览的 `displayRect`，默认收起后该值为 `null`。双击标题时，可选的 `onTitleDoubleClick` 回调会收到相同的布局信息。标题栏按钮单独处理点击。
 
 标题栏默认没有操作按钮。通过 `actions` 提供按钮的稳定 ID、图标组件、已翻译的标签和点击回调。传入 `onClick: undefined` 可禁用按钮并保留提示。用 `alert` 展示操作错误。`onOutsidePointerDown` 收到原生事件，工作区可按 `event.composedPath()` 排除自己的入口，再决定是否收起。
 
@@ -86,17 +88,17 @@ function TaskWorkspace({ sessionId }: { sessionId: string | null }) {
 
 DSH 扫描 [Host 声明](src/index.ts)，并从 [Client 导出文件](src/client/index.ts)构建浏览器插件。两者分别转接到 [host.ts](src/host.ts) 和 [client.tsx](src/client.tsx)。当前 Host 无需提供服务。[依赖方向测试](tests/boundaries.host.spec.ts)禁止两端互相引用，也禁止内部模块引用入口。只有两端都使用的契约才放在 `shared/`。
 
-[Client 入口](src/client.tsx)为每次安装绑定两个稳定的组件。[`FloatingAgentChatView`](src/client/floating.tsx) 组合行为后直接渲染 [`AgentChatView`](src/client/panel/AgentChatView.tsx)。`AgentChatView` 订阅当前安装实例的 Runtime 和翻译，持有会话引用，仅在展开时挂载 `AgentChatViewInternal`。空白 ID 清除选择，其他 ID 原样使用。[会话内容](src/client/conversation/SessionContent.tsx)显示连接状态、处理重试并渲染官方编辑器。渲染器或必要服务失效时，面板显示错误，服务恢复后自动重连。
+[Client 入口](src/client.tsx)为每次安装绑定三个稳定的组件。[`FloatingAgentChatView`](src/client/floating.tsx) 组合行为后直接渲染 [`AgentChatView`](src/client/panel/AgentChatView.tsx)。`AgentChatView` 订阅当前安装实例的 Runtime 和翻译，持有会话引用，默认仅在展开时挂载 `AgentChatViewInternal`。空白 ID 清除选择，其他 ID 原样使用。[会话内容](src/client/conversation/SessionContent.tsx)显示连接状态、处理重试并渲染官方编辑器。渲染器或必要服务失效时，面板显示错误，服务恢复后自动重连。
 
 [手势处理](src/client/panel/panel-layout.tsx)从显示矩形开始，按[几何约束](src/client/panel/layout.ts)限制预览。[布局行为](src/client/behaviors/layout.ts)接收并保存用户提交的调整。临时缩小容器只影响显示。[标题栏操作](src/client/behaviors/actions.ts)通过当前安装实例提供的 `openSession` 跳转，失败后可在原面板重试。
 
 [`injectSlots`](src/client/inject-slots.ts) 在 `conversation.chat.flow` 和 `shell.overlay` 都已声明时注册 [`RendererBridge`](src/client/conversation/Conversation.tsx)。该组件不绘制界面，只通过插件的 [Runtime](src/client/runtime.ts) 提供 `SessionProvider` 和绑定到本次注册的 `renderSlot`，直到组件卸载或注册失效。面板绑定会话引用后就地渲染私有会话插槽。该插槽调用官方 `conversation.content` 工厂，显式选择「会话」。
 
-[PluginsChat](src/client/plugins-chat/index.ts) 单独注册到 `shell.overlay`。它将 `layout.panelInfo` 返回的当前主面板 ID 与 `sidebar.panellist` 注册的入口 ID 匹配，通过 `useSessions` 跟随 `mainView` 持有的会话。收起左侧栏不改变当前选择。每个页面控制公共组件 `FloatingAgentChatView` 的 `open` 属性，收起时保留组件实例。面板初始位于右下角，移动和缩放范围受可用视口限制。离开当前页面后，布局重置。
+[PluginsChat](src/client/plugins-chat/index.ts) 单独注册到 `shell.overlay`。它将 `layout.panelInfo` 返回的当前主面板 ID 与 `sidebar.panellist` 注册的入口 ID 匹配，通过 `useSessions` 跟随 `mainView` 持有的会话。收起左侧栏不改变当前选择。每个页面挂载一个 `CodexAgentChatViewDock`，由它管理三态并控制 `FloatingAgentChatView` 的 `open` 属性。面板初始位于右下角，移动和缩放范围受可用视口限制。离开当前页面后，布局重置。
 
 面板所在的 Cordis 作用域缺少 `locale` 时，面板使用[内置中文文案](src/client/locales.ts)。接入、切换或移除该服务只更新文案，保留会话引用和已挂载的输入框。
 
-面板通过同一个引用请求 `conversation`，由 DSH 将所选会话的历史投影到 Chat。首次展开时，面板会等首轮会话列表加载完成，再自动[获取当前所选会话的引用](src/client/conversation/session.ts)。如果会话不存在，面板会提示重试。收起会卸载输入框，保留已就绪的引用。就绪前收起则取消未完成的引用。切换会话、卸载或必要的对话服务失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
+面板通过同一个引用请求 `conversation`，由 DSH 将所选会话的历史投影到 Chat。首次展开时，面板会等首轮会话列表加载完成，再自动[获取当前所选会话的引用](src/client/conversation/session.ts)。如果会话不存在，面板会提示重试。收起会保留已就绪的引用。默认卸载输入框。Dock 传入 `renderClosed`，使面板在隐藏时保留编辑器和草稿，并在同一布局中显示入口。就绪前收起则取消未完成的引用。切换会话、卸载或必要的对话服务失效都会释放旧引用。打开失败后可点击重试，重新获取引用。
 
 </details>
 

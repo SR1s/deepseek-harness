@@ -19,6 +19,10 @@
   box-shadow: var(--dsw-elevation-panel);
 }
 
+.panel[hidden] {
+  display: none;
+}
+
 .header {
   display: flex;
   align-items: center;

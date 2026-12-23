@@ -7,16 +7,18 @@ import { collapseBehavior, useSessionNavigation, type OpenChangeHandler } from '
 import { storedLayoutPropsKeys, useStoredLayout, type StoredLayoutOptions } from './behaviors/layout.ts'
 import { sizePresets } from './behaviors/size-presets.ts'
 import type { ChatText } from './locales.ts'
-import type { AgentChatViewProps } from './panel/props.ts'
+import type { AgentChatAction, AgentChatViewProps } from './panel/props.ts'
 import type { agentChatViewFor } from './panel/AgentChatView.tsx'
 import type { ChatRuntime } from './runtime.ts'
 
 /** The workspace controls visibility. The floating window owns layout and navigation. */
 export interface FloatingAgentChatViewProps extends
-  Pick<AgentChatViewProps, 'open' | 'sessionId' | 'title' | 'minSize' | 'maxSize' | 'icon' | 'className'>,
+  Pick<AgentChatViewProps, 'open' | 'sessionId' | 'title' | 'minSize' | 'maxSize' | 'icon' | 'className' | 'renderClosed'>,
   StoredLayoutOptions {
   /** The workspace may decline a request by leaving open unchanged. */
   onOpenChange: OpenChangeHandler
+  /** Match the title action to the workspace's collapsed presentation. */
+  collapseButton?: Pick<AgentChatAction, 'icon' | 'label'>
 }
 
 /**
@@ -34,7 +36,7 @@ export function floatingAgentChatViewFor(
 
   return function FloatingAgentChatView(props: FloatingAgentChatViewProps) {
     const {
-      onOpenChange, sizePresets: presetsEnabled,
+      onOpenChange, collapseButton, sizePresets: presetsEnabled,
       persistenceKey: _key, initialPosition: _position, initialSize: _size, ...viewProps
     } = props
     const { runtime, t } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
@@ -50,7 +52,7 @@ export function floatingAgentChatViewFor(
         {...pick(layout, storedLayoutPropsKeys)}
         {...(presetsEnabled && sizePresets(props, layout))}
         {...feedback}
-        actions={[navigate, collapse.action]}
+        actions={[navigate, { ...collapse.action, ...collapseButton }]}
         onOutsidePointerDown={collapse.onOutsidePointerDown}
       />
     )

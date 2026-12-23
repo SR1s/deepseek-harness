@@ -8,6 +8,8 @@ import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 const zh = {
   open: '打开完整会话',
   collapse: '收起',
+  minimize: '最小化',
+  prompt: '输入消息',
   move: '用方向键移动面板',
   retry: '重试',
   empty: '请选择一个会话',
@@ -29,6 +31,8 @@ const zh = {
 const en: Record<keyof typeof zh, string> = {
   open: 'Open full session',
   collapse: 'Collapse',
+  minimize: 'Minimize',
+  prompt: 'Write a message',
   move: 'Move panel with arrow keys',
   retry: 'Retry',
   empty: 'Select a session',

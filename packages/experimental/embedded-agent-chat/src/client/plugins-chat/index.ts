@@ -41,12 +41,12 @@ function sidebarPage(ctx: Context): HostObservable<MainPanelId | null> {
  * @param ctx - Client scope with slots, the Session hooks and the public chat service.
  */
 export function pluginsChatInjection(ctx: Context): void {
-  const { FloatingAgentChatView } = ctx.embeddedAgentChat
+  const { CodexAgentChatViewDock } = ctx.embeddedAgentChat
   const hooks = { title: pluginsChatTitle(ctx), sidebarPage: sidebarPage(ctx) }
 
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay',
     id: 'embedded-agent-chat.plugins',
-    inject: () => ({ FloatingAgentChatView, hooks }),
+    inject: () => ({ CodexAgentChatViewDock, hooks }),
   }, PluginsChat))
 }

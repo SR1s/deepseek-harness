@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { agentChatViewFor } from './client/panel/AgentChatView.tsx'
+import { codexAgentChatViewDockFor } from './client/dock.tsx'
 import { floatingAgentChatViewFor } from './client/floating.tsx'
 import { Conversation, RendererBridge, type ConversationRenderer } from './client/conversation/Conversation.tsx'
 import { injectSlots } from './client/inject-slots.ts'
@@ -17,6 +18,7 @@ declare module '@deepseek-ai/cordis' {
     /** The panel subscribes to this installation's runtime and translations. */
     embeddedAgentChat: {
       readonly AgentChatView: ReturnType<typeof agentChatViewFor>
+      readonly CodexAgentChatViewDock: ReturnType<typeof codexAgentChatViewDockFor>
       readonly FloatingAgentChatView: ReturnType<typeof floatingAgentChatViewFor>
     }
   }
@@ -33,7 +35,8 @@ export function apply(ctx: Context): void {
   const store = createSnapshotStore<AgentChatDependencies>(unavailable)
   const AgentChatView = agentChatViewFor(store)
   const FloatingAgentChatView = floatingAgentChatViewFor(AgentChatView, store)
-  ctx.reflect.provide('embeddedAgentChat', { AgentChatView, FloatingAgentChatView })
+  const CodexAgentChatViewDock = codexAgentChatViewDockFor(FloatingAgentChatView, store)
+  ctx.reflect.provide('embeddedAgentChat', { AgentChatView, FloatingAgentChatView, CodexAgentChatViewDock })
 
   ctx.inject(['slots', 'sessions', 'uiSession', 'uiWorkspace', 'uiConversation'], (scope) => {
     // Chat declares its flow only after Conversation has registered the content factory.
