@@ -31,6 +31,18 @@ const layoutPropsKeys = [
 
 type LayoutProps = Pick<AgentChatViewInternalProps, typeof layoutPropsKeys[number]>
 
+interface GripProps {
+  handle: PanelTransform['handle']
+  label: string
+  rect: FloatRect
+  onTransform: (transform: PanelTransform, phase: GesturePhase) => void
+  onDoubleClick?: () => void
+  children?: ReactNode
+}
+
+const sharedGripPropsKeys = ['rect', 'onTransform'] as const satisfies readonly (keyof GripProps)[]
+type SharedGripProps = Pick<GripProps, typeof sharedGripPropsKeys[number]>
+
 /**
  * Constrain the owner's rectangle for display and discard previews when the panel closes.
  * @param props - Controlled layout, constraints and enabled grips.
@@ -84,6 +96,7 @@ export function usePanelLayout(props: LayoutProps) {
   const layout = { containerSize, displayRect }
   useImperativeHandle(layoutRef, () => layout, [layout])
   const { x, y, width, height } = displayRect
+  const gripProps: SharedGripProps = { rect: displayRect, onTransform: updateRect }
 
   return {
     containerRef,
@@ -92,7 +105,7 @@ export function usePanelLayout(props: LayoutProps) {
     },
     panelStyle: { left: x, top: y, width, height },
     resizeHandles: handles,
-    gripProps: { rect: displayRect, onTransform: updateRect },
+    gripProps,
   }
 }
 
@@ -101,21 +114,7 @@ export function usePanelLayout(props: LayoutProps) {
  * @param props - The handle, its accessible label and the panel's gesture bindings.
  * @returns A focusable move or resize handle.
  */
-export function Grip({
-  handle,
-  label,
-  rect,
-  onTransform,
-  onDoubleClick,
-  children,
-}: {
-  handle: PanelTransform['handle']
-  label: string
-  rect: FloatRect
-  onTransform: (transform: PanelTransform, phase: GesturePhase) => void
-  onDoubleClick?: () => void
-  children?: ReactNode
-}) {
+export function Grip({ handle, label, rect, onTransform, onDoubleClick, children }: GripProps) {
   const startRectRef = useRef(rect)
   const bind = useDrag(({ first, last, canceled, movement: [dx, dy], event }) => {
     if (event.type.startsWith('key')) {
