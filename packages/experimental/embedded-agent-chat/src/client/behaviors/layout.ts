@@ -16,8 +16,11 @@ export interface StoredLayoutOptions extends Pick<AgentChatViewProps, 'draggable
   sizePresets?: boolean
 }
 
+/** Layout fields forwarded to the controlled view. The initializer belongs to the floating view. */
+export const storedLayoutPropsKeys = ['rect', 'onRectChange'] as const satisfies readonly (keyof AgentChatViewProps)[]
+
 /** Committed geometry and the optional first measurement, which does not write to storage. */
-export interface StoredLayout extends Required<Pick<AgentChatViewProps, 'rect' | 'onRectChange'>> {
+export interface StoredLayout extends Required<Pick<AgentChatViewProps, typeof storedLayoutPropsKeys[number]>> {
   initializeSize: ((size: Size) => void) | undefined
 }
 

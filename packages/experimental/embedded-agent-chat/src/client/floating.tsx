@@ -1,9 +1,10 @@
 /** Compose the built-in floating window from controlled view inputs. */
 import { useSyncExternalStore } from 'react'
+import { pick } from '@deepseek-ai/cosmokit'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { collapseBehavior, useSessionNavigation, type OpenChangeHandler } from './behaviors/actions.ts'
-import { useStoredLayout, type StoredLayoutOptions } from './behaviors/layout.ts'
+import { storedLayoutPropsKeys, useStoredLayout, type StoredLayoutOptions } from './behaviors/layout.ts'
 import { sizePresets } from './behaviors/size-presets.ts'
 import type { ChatText } from './locales.ts'
 import type { AgentChatViewProps } from './panel/props.ts'
@@ -46,8 +47,7 @@ export function floatingAgentChatViewFor(
     return (
       <AgentChatView
         {...viewProps}
-        rect={layout.rect}
-        onRectChange={layout.onRectChange}
+        {...pick(layout, storedLayoutPropsKeys)}
         {...(presetsEnabled && sizePresets(props, layout))}
         {...feedback}
         actions={[navigate, collapse.action]}

@@ -7,6 +7,7 @@
   "include": ["src"],
   "references": [
     { "path": "../../../vendor/cordis" },
+    { "path": "../../../vendor/cosmokit" },
     { "path": "../../api/session-controller/tsconfig.client.json" },
     { "path": "../../core/session" },
     { "path": "../../client/locale/tsconfig.client.json" },
